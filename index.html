@@ -1,0 +1,257 @@
+<!doctype html>
+<html lang="en">
+  <meta charset="utf-8" /><meta
+    name="viewport"
+    content="width=device-width,initial-scale=1"
+  /><title>TAKT • Assembly study</title>
+  <style>
+    * {
+      box-sizing: border-box;
+    }
+    body {
+      margin: 0;
+      color: #17222c;
+      font: 14px Arial;
+      background: #e6ebee;
+    }
+    canvas {
+      display: block;
+    }
+    header,
+    footer,
+    section {
+      position: absolute;
+      left: 4%;
+      right: 4%;
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+    header {
+      top: 4%;
+    }
+    b {
+      font: bold italic 32px Arial;
+      letter-spacing: -2px;
+    }
+    b:before {
+      content: "//";
+      background: #ffba16;
+      padding: 0 9px;
+      margin-right: 9px;
+    }
+    small,
+    label {
+      font: 11px monospace;
+      letter-spacing: 1px;
+    }
+    button {
+      cursor: pointer;
+      background: #ffffffce;
+      border: 1px solid #17222c22;
+      color: inherit;
+      border-radius: 7px;
+      padding: 12px 16px;
+      font-weight: bold;
+    }
+    button:hover,
+    .on {
+      background: #17222c;
+      color: white;
+    }
+    section {
+      top: 14%;
+      pointer-events: none;
+      align-items: start;
+      flex-direction: column;
+      gap: 6px;
+    }
+    h1 {
+      font-size: clamp(24px, 3vw, 48px);
+      letter-spacing: -0.05em;
+      margin: 0;
+    }
+    footer {
+      bottom: 4%;
+      flex-wrap: wrap;
+    }
+    nav {
+      width: 100%;
+      display: flex;
+      gap: 6px;
+    }
+    nav button {
+      flex: 1;
+      text-align: left;
+    }
+    input {
+      flex: 1;
+      min-width: 40px;
+      accent-color: #19252e;
+    }
+    aside {
+      position: absolute;
+      right: 4%;
+      top: 15%;
+      background: white;
+      padding: 18px;
+      border-radius: 10px;
+      line-height: 1.7;
+    }
+    #fault,
+    aside button {
+      background: #ffbd23;
+      color: #111;
+    }
+    #stats {
+      margin-left: auto;
+    }
+    @media (max-width: 700px) {
+      header small,
+      footer small {
+        display: none;
+      }
+      button {
+        padding: 10px 6px;
+        font-size: 11px;
+      }
+      header,
+      footer {
+        gap: 6px;
+      }
+      b {
+        font-size: 22px;
+      }
+      aside {
+        top: 30%;
+      }
+      label {
+        font-size: 10px;
+      }
+      nav button {
+        text-align: center;
+      }
+      section {
+        top: 12%;
+      }
+    }
+
+    body {
+      color: #eff4ff;
+      background: #090e15;
+    }
+    button {
+      background: #141c26da;
+      border-color: #ffffff30;
+    }
+    button:hover,
+    .on,
+    #tour.on,
+    aside button {
+      background: #ffbf24;
+      color: #141414;
+    }
+    #fault {
+      background: transparent;
+      color: #ddd;
+    }
+    aside {
+      background: #141c26f5;
+      z-index: 4;
+    }
+    #tag,
+    #stats {
+      color: #ffc435;
+    }
+    #info,
+    small {
+      color: #acbbc8;
+    }
+    input {
+      accent-color: #ffbf24;
+    }
+    b:before {
+      color: black;
+    }
+    section {
+      text-shadow: 0 2px 6px #000;
+    }
+    header {
+      z-index: 3;
+    }
+    footer {
+      z-index: 2;
+    }
+    canvas {
+      touch-action: none;
+    }
+    #title {
+      font-weight: 500;
+    }
+    body:after {
+      content: "";
+      pointer-events: none;
+      position: absolute;
+      inset: 0;
+      background: linear-gradient(
+        #070a1088,
+        transparent 28%,
+        transparent 67%,
+        #070a10aa
+      );
+      z-index: 0;
+    }
+    section {
+      z-index: 1;
+    }
+    @media (max-width: 700px) {
+      #stats {
+        font-size: 9px;
+      }
+      #info {
+        font-size: 12px;
+      }
+      #reset {
+        display: none;
+      }
+      footer {
+        bottom: 2%;
+      }
+      aside {
+        left: 4%;
+      }
+      nav button {
+        padding: 10px 2px;
+      }
+    }
+  </style>
+  <header>
+    <b>TAKT</b><small>ASSEMBLY LAB &nbsp; / &nbsp; A. MANSIR</small
+    ><label id="stats"></label><button id="csv">↓ CSV</button
+    ><button id="fault">Inject defect</button>
+  </header>
+  <section>
+    <label id="tag"></label>
+    <h1 id="title"></h1>
+    <span id="info"></span>
+  </section>
+  <aside hidden>
+    UNIT HELD · FINAL INSPECTION<br /><strong>front wheel · low torque</strong
+    ><br />Measured 82 N·m / demo minimum 100 N·m<br /><button id="repair">
+      Rework &amp; retest
+    </button>
+  </aside>
+  <footer>
+    <nav></nav>
+    <button id="tour" class="on">Tour</button><button id="play">Ⅱ Pause</button
+    ><input
+      aria-label="Cycle position"
+      type="range"
+      min="0"
+      max="999"
+      value="0"
+    /><button id="speed">1×</button><button id="reset">↺ View</button
+    ><small>DRAG TO ORBIT · SCROLL TO ZOOM</small>
+  </footer>
+  <script src="app.js"></script>
+</html>
