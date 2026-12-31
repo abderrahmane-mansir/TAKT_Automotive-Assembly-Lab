@@ -1,0 +1,8 @@
+﻿# Known limitations
+
+- The nine tools follow authored goals. The inverse kinematics check covers reach and the paint pair has a sampled spacing check. Other equipment, cable bends, approach volumes and clearances lack general collision detection. The gripper uses a rigid contact approximation. The scanner gate may obscure part of the car as it passes.
+- The shell and wheel supply enter from outside the illustrated work area. The end planes crop carriers. The roof hoist has no overhead crane model. Some trim, glass and interior components share a short seating animation. Upstream supply, fastener dynamics, sealants, cure time and full process order are omitted.
+- Glass is an opaque reflective approximation. Window seals, wheel lips, bumper joins and the lighting signatures can show small seams or hard edges at extreme close range. Floor reflections are stylized light falloff and contact shading. The spray volume is a translucent cone. The paint boundary illustrates progress without computing thickness.
+- The director uses deliberate editorial cuts. Free orbit has no obstacle avoidance and can enter geometry. A portrait overview is small, so the automatic portrait opening favors the body station. Touch gestures, fullscreen and sustained performance still need physical-device testing.
+- WebGL 2 is required. Software rendering was slow. A severe stall slows simulation time. Quality changes reload the page and clear session data. CSV export covers released units only. Event IDs are session-local. The synthetic log grows until reload.
+- Torque values are fictional fastening-tool records. The surface scan cannot infer torque. This independent visualization has no validated process, safety, quality or prediction model.
