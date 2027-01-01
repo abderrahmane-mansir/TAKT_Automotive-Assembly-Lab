@@ -1,4 +1,5 @@
-﻿import * as T from "three";
+import { finishes } from "./parts";
+import * as T from "three";
 import {
   V,
   group,
@@ -21,16 +22,8 @@ import {
 } from "./parts";
 import { ease } from "./simulation";
 export const colors = { Silver: 0x99a5b6, Midnight: 0x16487c, Pearl: 0xe6e4dc };
-const glazing = new T.MeshPhysicalMaterial({
-    color: 0x283948,
-    metalness: 0.24,
-    roughness: 0.13,
-    side: T.DoubleSide,
-    transparent: true,
-    opacity: 0.63,
-    depthWrite: false,
-  }),
-  rubber = standard(0x101115, 0.02, 0.78);
+const glazing = finishes.glass,
+  rubber = finishes.rubber;
 const mix = T.MathUtils.lerp;
 // Parametric panels with independent normals at stamped creases.
 function panel(
@@ -100,7 +93,9 @@ const flank = (x: number, v: number, s: number) => [
   s *
     (width(x) -
       0.046 * (1 - v) ** 3 +
-      0.009 * Math.sin(v * 6) -
+      0.021 * Math.sin(v * 4.9) +
+      0.023 * Math.exp(-((v - 0.79) ** 2) / 0.004) -
+      0.009 * Math.exp(-((v - 0.26) ** 2) / 0.002) -
       0.033 * v ** 12),
 ];
 const side = (x: number, v: number, s: number) => [
@@ -267,7 +262,15 @@ export function door(
     box(latch, alu, a, 0.741, s * 0.823, 0.021, 0.067, 0.051, 0.006);
     if (front) {
       box(equipment, ink, 0.697, 1, s * 0.891, 0.098, 0.065, 0.196, 0.026);
-      box(equipment, paint, 0.693, 1.046, s * 0.998, 0.154, 0.1, 0.206, 0.048);
+      mesh(
+        equipment,
+        new T.SphereGeometry(1, 20, 12),
+        paint,
+        0.693,
+        1.046,
+        s * 0.998,
+      ).scale.set(0.092, 0.064, 0.124);
+      box(equipment, strip, 0.773, 1.04, s * 1.012, 0.012, 0.01, 0.132, 0.004);
       box(
         equipment,
         glazing,
@@ -507,8 +510,9 @@ export function closures(
       return [
         x,
         belt(x) +
-          0.052 * (1 - w ** 4) +
-          0.012 * Math.exp(-((Math.abs(w) - 0.72) ** 2) / 0.002),
+          0.059 * (1 - w ** 4) +
+          0.021 * Math.sin(u * Math.PI) * (1 - w * w) +
+          0.023 * Math.exp(-((Math.abs(w) - 0.72) ** 2) / 0.002),
         w * (width(x) - 0.04),
       ];
     });
@@ -559,8 +563,9 @@ export function closures(
       box(panelRoot, ink, 2.108, 0.721, 0, 0.068, 0.069, 0.112);
     }
     bake(panelRoot);
-    if (equipped)
-      panel(s > 0 ? frontGlass : rearGlass, glazing, 16, 22, (u, v) => {
+    if (equipped) {
+      const glass = s > 0 ? frontGlass : rearGlass;
+      const glassPoint = (u: number, v: number) => {
         const x = mix(edge, top, u),
           w = v * 2 - 1;
         return [
@@ -568,7 +573,23 @@ export function closures(
           mix(belt(x), roof(x) - 0.04, u) + (0.052 + 0.019 * u) * (1 - w ** 4),
           w * mix(width(x) - 0.033, rim(x), u ** 1.32),
         ];
-      });
+      };
+      panel(glass, glazing, 16, 22, glassPoint);
+      for (const a of [0, 1]) {
+        tube(
+          glass,
+          ink,
+          0.017,
+          curve((v) => glassPoint(a, v), 18),
+        );
+        tube(
+          glass,
+          ink,
+          0.018,
+          curve((u) => glassPoint(u, a), 16),
+        );
+      }
+    }
   }
   return { frontGlass, rearGlass };
 }
@@ -581,7 +602,33 @@ function fascia(parent: Part, r: Registry, paint: T.Material) {
       k > 0 ? "Front bumper" : "Rear bumper",
       V(k * 1.01, -0.038, 0),
     );
-    box(trim, paint, k * 2.105, 0.414, 0, 0.165, 0.299, 1.55, 0.079);
+    panel(trim, paint, 56, 12, (u, v) => {
+      const w = u * 2 - 1;
+      return [
+        k * (2.19 - 0.142 * w ** 6 + 0.017 * Math.sin(v * Math.PI)),
+        0.26 + 0.37 * v + 0.028 * w * w,
+        0.807 * w,
+      ];
+    });
+    for (const s of sides) {
+      tube(trim, alu, 0.009, [
+        [k * 2.048, 0.32, s * 0.78],
+        [k * 2.185, 0.31, s * 0.55],
+        [k * 2.192, 0.313, s * 0.28],
+      ]);
+      for (let j = 0; j < 3; j++) {
+        const z = s * (0.42 + j * 0.105),
+          y = belt(k * 2.171) - 0.062;
+        cyl(trim, steel, k * 2.187, y, z, 0.036, 0.044, "x");
+        cyl(trim, ink, k * 2.21, y, z, 0.03, 0.014, "x");
+        cyl(trim, k > 0 ? strip : red, k * 2.222, y, z, 0.019, 0.014, "x");
+      }
+    }
+    if (k < 0) {
+      box(trim, ink, -2.163, 0.739, 0, 0.064, 0.121, 1.4, 0.023);
+      box(trim, red, -2.201, 0.77, 0, 0.015, 0.022, 1.45, 0.007);
+    }
+    box(trim, paint, k * 2.094, 0.414, 0, 0.154, 0.299, 1.55, 0.072);
     box(trim, ink, k * 2.16, 0.3, 0, 0.099, 0.111, 1.58, 0.044);
     for (const s of sides) {
       const lamp = (u: number, v: number) => {
@@ -596,9 +643,20 @@ function fascia(parent: Part, r: Registry, paint: T.Material) {
       });
     }
     if (k > 0) {
-      box(trim, ink, 2.181, 0.465, 0, 0.043, 0.257, 1.026, 0.021);
+      box(trim, ink, 2.201, 0.465, 0, 0.043, 0.257, 1.026, 0.021);
+      for (let j = -11; j <= 11; j++)
+        box(
+          trim,
+          dark,
+          2.226,
+          0.462,
+          j * 0.04,
+          0.013,
+          0.204,
+          0.009,
+        ).rotation.x = 0.29;
       for (let i = 0; i < 6; i++)
-        box(trim, dark, 2.206, 0.357 + i * 0.038, 0, 0.01, 0.012, 0.93);
+        box(trim, dark, 2.23, 0.357 + i * 0.038, 0, 0.01, 0.012, 0.93);
       for (const s of sides) {
         box(trim, ink, 2.185, 0.46, s * 0.657, 0.04, 0.203, 0.141, 0.019);
         box(trim, strip, 2.209, 0.505, s * 0.69, 0.012, 0.118, 0.017);
@@ -678,6 +736,21 @@ function cabin(r: Registry, parent: Part) {
   box(dash, ink, 0.117, 0.391, 0, 0.927, 0.252, 0.212, 0.044);
   cyl(dash, steel, 0.296, 0.565, 0, 0.023, 0.122);
   cyl(dash, ink, 0.296, 0.638, 0, 0.041, 0.062);
+  for (let j = -1; j <= 1; j++) {
+    box(
+      dash,
+      alu,
+      0.69,
+      0.46,
+      -0.39 + j * 0.095,
+      0.047,
+      0.106,
+      0.064,
+      0.012,
+    ).rotation.z = 0.34;
+    cyl(dash, ink, 0.561, 0.884, -0.37 + j * 0.102, 0.047, 0.034, "x");
+    cyl(dash, strip, 0.542, 0.884, -0.37 + j * 0.102, 0.034, 0.006, "x");
+  }
   bake(dash);
   for (const i of [0, 1, 2, 3]) {
     const k = i % 2 ? 1 : -1,
@@ -722,6 +795,18 @@ function cabin(r: Registry, parent: Part) {
       );
     box(p, 0x524339, -0.244, 1.149, 0, 0.135, 0.167, 0.255, 0.065);
     box(p, red, 0.072, 0.537, -k * 0.249, 0.068, 0.029, 0.045);
+    for (const side of sides) {
+      const bolster = mesh(
+        p,
+        new T.SphereGeometry(1, 14, 12),
+        0x403831,
+        -0.131,
+        0.82,
+        0.183 * side,
+      );
+      bolster.scale.set(0.086, 0.265, 0.052);
+      bolster.rotation.z = 0.22;
+    }
     bake(seat);
   }
 }
@@ -787,6 +872,9 @@ function makeWheel() {
     q.rotation.z = j * Math.PI * 0.4;
     cyl(q, ink, 0, 0.042, 0.122, 0.014, 0.008, "z", 10);
   }
+  cyl(w, ink, 0.139, 0.146, 0.115, 0.008, 0.038, "z");
+  for (const r of [0.236, 0.27, 0.294])
+    mesh(w, new T.TorusGeometry(r, 0.002, 5, 48), rubber, 0, 0, 0.109);
   bake(w);
   bake(treadBand);
   w.add(treadBand);

@@ -1,3 +1,4 @@
+import { finishes } from "./parts";
 import { walkway } from "./walkway";
 import * as T from "three";
 import { frame, Registry, door, closures } from "./vehicle";
@@ -37,7 +38,7 @@ export function shop(scene: Part, debug: boolean) {
   const id = vehicleId(1),
     body = group(scene),
     registry = new Registry(),
-    metal = standard(0xb9c7d3, 0.68, 0.32);
+    metal = finishes.automotive();
   body.name = id;
   const parts = new Map<string, T.Group>(),
     fixed = group(scene),
@@ -304,7 +305,11 @@ export function shop(scene: Part, debug: boolean) {
     [
       [9.47, 1.99, 10.09, 2.37],
       [8.5, -1.24, 13.5, 1.24],
+      [5.2, 1.3, 7.4, 3.8],
+      [10.95, 1.2, 12, 3.8],
+      [9.1, 3.38, 10.59, 3.52],
     ],
+    scene,
   );
   const previous = V();
   const targets = [V(), V(), V()];
@@ -524,5 +529,5 @@ export function shop(scene: Part, debug: boolean) {
       ].join("\n");
     return checks;
   }
-  return { update, body, parts, installed, weld, check, doors, metal };
+  return { update, body, parts, installed, weld, check, doors, metal, people };
 }

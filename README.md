@@ -1,8 +1,10 @@
 ﻿# TAKT · Automotive Assembly Intelligence
 
-**V0.3 | Automotive Assembly Intelligence**
+**V0.4 | Industrial realism and rendering**
 
-Press **S** or click **Showcase** for the 38-second cut. Click or press Escape to return. The default line runs for 3:12, continuing through immersion, robotic finishing, fit, tests and dispatch. The separate Assembly option retains the earlier training route. Performance uses adaptive resolution. Presentation enables antialiasing and shadows.
+Press **S** or click **Showcase** for the 38-second cut. Click or press Escape to return. The default line runs for 3:12, continuing through immersion, robotic finishing, fit, tests and dispatch. The separate Assembly option retains the earlier training route. Performance uses adaptive resolution. Balanced adds antialiasing and shadows. Ultra adds higher resolution shadows, contact shading and a cinematic display pass where floating-point targets are available. Use `?perf` for renderer measurements and `?paths` for pedestrian routes and equipment boundaries. The integrated line exposes typed robot samples through `window.taktMachines`. Utilization is the scheduled fraction of elapsed simulation time. Velocities are sampled during playback.
+
+The worker controller animates original GLB garment and anatomical meshes with procedural joint poses. Run `node workwear.mjs` to regenerate the asset. Spray visibility uses three body-local depth projections. Handling and coating remain visual approximations.
 
 For deterministic 1080p30 capture run the production preview on port 4173 and run `npm run record` with Playwright Chromium and FFmpeg available. Set FFMPEG to the encoder path if needed. The script writes TAKT-showcase.webm in the project root.
 

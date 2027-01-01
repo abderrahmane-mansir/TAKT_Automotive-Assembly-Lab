@@ -40,12 +40,34 @@ try {
       const assert = (v, msg) => {
         if (!v) throw Error(msg);
       };
+      assert(window.taktMachines.length === 6, "machine interfaces");
       const id = cell.body.uuid;
+      const { compose } = await import("/src/film.ts");
+      const { Raycaster, Vector2 } =
+        await import("/node_modules/three/build/three.module.js");
       let prev = [],
         max = 0;
       for (let i = 0; i <= 1920; i++) {
         const t = i / 10;
         line.update(t, 0x16487c);
+        if (t < 96) {
+          const [press, hem, inspect] = cell.people.map((o) => o.root.position);
+          assert(press.z > -3.9 && hem.z > 3.5, "operator station");
+          assert(
+            inspect.z > 1.51 && (inspect.x > 10.36 || inspect.z > 2.64),
+            "inspection cabinet " + t,
+          );
+        }
+        if (t >= 158 && t <= 163 && i % 5 === 0) {
+          compose(lab.director, t, 15, (t - 158) / 5);
+          scene.updateMatrixWorld();
+          const ray = new Raycaster();
+          ray.setFromCamera(new Vector2(0, 0), lab.director.camera);
+          assert(
+            !ray.intersectObject(line.person.root, true).length,
+            "wheel camera obstructed",
+          );
+        }
         if (t >= 96)
           assert(
             cell.body.uuid === id && cell.installed.size === 27,

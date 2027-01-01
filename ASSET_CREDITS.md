@@ -1,10 +1,15 @@
+# V0.4 assets
+
+- [Studio Small 09](https://polyhaven.com/a/studio_small_09) by Sergej Majboroda, Poly Haven. Local 1K HDR for studio lighting, distributed under [CC0](https://polyhaven.com/license).
+- Crew GLB generated locally with workwear.mjs and Three.js GLTFExporter. Original TAKT meshes, no third-party human model or motion data. GLTFLoader and Meshopt decoder support use the Three.js distribution. Meshoptimizer copyright (C) 2016-2026 Arseny Kapoulkine, MIT, see bundled THREE-LICENSE.txt.
+
 ## V0.3.1.1
 
 Workers, hand tools, hoists, stock carts, terminal and transit gates are original procedural Three.js geometry. The five owner-supplied automotive images informed the visual layout and handling poses. No source image, stock artwork or downloaded character is embedded. Review WebM files contain silent browser renders encoded using the locally installed Playwright FFmpeg tool. No encoder binary is bundled.
 
 # Asset credits
 
-All vehicle surfaces, equipment, tools, studio floor, signage, SVG controls and effects were authored procedurally for TAKT. The application uses browser system fonts. There are no downloaded models, image textures, HDR files, industrial CAD files, audio recordings or brand marks.
+All vehicle surfaces, equipment, tools, studio floor, signage, SVG controls and effects were authored procedurally for TAKT. The application uses browser system fonts. The studio HDR is the only downloaded art asset.
 
 ## Three.js r187 and addons
 

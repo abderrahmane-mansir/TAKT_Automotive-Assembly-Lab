@@ -157,7 +157,7 @@ export function interfaceFor(c: Cycle, d: Director, canvas: HTMLCanvasElement) {
     a.href = "data:text/csv;charset=utf-8," + encodeURIComponent(c.csv());
     a.click();
   };
-  quality.value = localStorage.getItem("quality") === "high" ? "high" : "low";
+  quality.value = localStorage.getItem("quality") || "medium";
   quality.title = "Reloads the scene and clears session data";
   quality.onchange = () => {
     localStorage.setItem("quality", quality.value);

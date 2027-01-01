@@ -1,27 +1,44 @@
 ﻿import * as T from "three";
 import { RoomEnvironment } from "three/addons/environments/RoomEnvironment.js";
 import { quality, mesh, standard, place, box, light } from "./parts";
-export function studio() {
+export async function studio() {
   const renderer = new T.WebGLRenderer({
     antialias: quality > 0,
     powerPreference: "high-performance",
   });
   renderer.outputColorSpace = T.SRGBColorSpace;
   renderer.toneMapping = T.ACESFilmicToneMapping;
-  renderer.toneMappingExposure = 0.93;
+  renderer.toneMappingExposure = 1.02;
   renderer.shadowMap.enabled = quality > 0;
   renderer.shadowMap.type = T.PCFShadowMap;
   document.body.prepend(renderer.domElement);
   const scene = new T.Scene(),
     camera = new T.PerspectiveCamera(36, 1, 0.045, 280);
   scene.background = new T.Color(0x080a0d);
-  scene.fog = new T.FogExp2(0x080a0d, 0.004);
+  scene.fog = new T.FogExp2(0x080a0d, 0.007);
   const env = new RoomEnvironment(),
     pmrem = new T.PMREMGenerator(renderer);
   for (const z of [-3, 3]) box(env, light(0xffffff), 0, 4, z, 10, 0.2, 0.55);
-  const target = pmrem.fromScene(env, 0.025);
+  if (quality > 0) {
+    const { HDRLoader } = await import("three/addons/loaders/HDRLoader.js");
+    const texture = await new HDRLoader().loadAsync(
+      import.meta.env.BASE_URL + "assets/environment/studio.hdr",
+    );
+    texture.mapping = T.EquirectangularReflectionMapping;
+    // Let the photographed softboxes show through the enclosing room.
+    for (const o of env.children)
+      if (o instanceof T.Mesh && o.material.side === T.BackSide)
+        o.visible = false;
+    env.background = texture;
+    env.backgroundIntensity = 0.44;
+  }
+  const card = light(0xffffff);
+  card.color.multiplyScalar(6);
+  for (const z of [-2, 0, 2]) box(env, card, 0, 2.55, z, 6, 0.045, 0.092);
+  const target = pmrem.fromScene(env, 0.018);
+  if (env.background instanceof T.Texture) env.background.dispose();
   scene.environment = target.texture;
-  scene.environmentIntensity = 0.48;
+  scene.environmentIntensity = 0.54;
   env.dispose();
   pmrem.dispose();
   const sun = place(scene, new T.DirectionalLight(0xfff4e1, 2.15), 5, 14, 8);
@@ -39,8 +56,8 @@ export function studio() {
   sun.shadow.normalBias = 0.012;
   sun.shadow.bias = -0.00015;
   sun.shadow.radius = 2;
-  place(scene, new T.DirectionalLight(0xc3daff, 2.2), -4, 5, -7);
-  place(scene, new T.HemisphereLight(0xe9f3ff, 0x6d7281, 0.55));
+  place(scene, new T.DirectionalLight(0xc3daff, 2.6), -4, 5, -7);
+  place(scene, new T.HemisphereLight(0xe9f3ff, 0x6d7281, 0.73));
   const floor = new T.ShaderMaterial({
     vertexShader:
       "varying vec3 wp;void main(){wp=(modelMatrix*vec4(position,1.)).xyz;gl_Position=projectionMatrix*viewMatrix*vec4(wp,1.);}",
@@ -82,6 +99,8 @@ export function studio() {
         for (const m of [o.material].flat()) {
           resources.add(m);
           if (m.map) resources.add(m.map);
+          if ("normalMap" in m && m.normalMap instanceof T.Texture)
+            resources.add(m.normalMap);
         }
       }
     });

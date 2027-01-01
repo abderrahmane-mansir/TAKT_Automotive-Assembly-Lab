@@ -4,7 +4,7 @@ import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 export const quality = ["low", "medium", "high"].indexOf(
   new URLSearchParams(location.search).has("record")
     ? "high"
-    : localStorage.getItem("quality") || "low",
+    : localStorage.getItem("quality") || "medium",
 );
 export const sides = [-1, 1],
   gold = 0xffb800,
@@ -15,6 +15,51 @@ export const sides = [-1, 1],
 export const V = (x = 0, y = 0, z = 0) => new T.Vector3(x, y, z);
 export type Part = T.Object3D;
 type Finish = number | T.Material;
+export const finishes = {
+  automotive: () =>
+    new T.MeshPhysicalMaterial({
+      color: 0xb9c7d3,
+      metalness: 0.69,
+      roughness: 0.3,
+      clearcoat: 0.92,
+      clearcoatRoughness: 0.11,
+      side: T.DoubleSide,
+    }),
+  glass: new T.MeshPhysicalMaterial({
+    color: 0x203347,
+    metalness: 0.18,
+    roughness: 0.115,
+    clearcoat: 0.64,
+    side: T.DoubleSide,
+    transparent: true,
+    opacity: 0.66,
+    depthWrite: false,
+  }),
+  rubber: standard(0x111419, 0.02, 0.81),
+  copper: standard(0xbb683e, 0.89, 0.23),
+  primer: standard(0xbec3c9, 0.09, 0.57),
+  electrocoat: standard(0x4d5963, 0.32, 0.39),
+  concrete: standard(0x404956, 0.08, 0.69),
+  fabric: standard(0x20426a, 0, 0.91),
+  brushed: standard(alu, 0.78, 0.35),
+  machined: standard(steel, 0.85, 0.28),
+  structure: standard(dark, 0.48, 0.49),
+  polymer: standard(ink, 0.02, 0.65),
+  yellow: standard(gold, 0.21, 0.34),
+  marking: standard(0xffc239, 0.04, 0.58),
+};
+const noise = new Uint8Array(128 * 128 * 4);
+for (let i = 0; i < noise.length; i += 4) {
+  noise[i] = 128 + Math.sin(i * 50) * 10;
+  noise[i + 1] = 128 + Math.sin(i * 7) * 10;
+  noise[i + 2] = 254;
+  noise[i + 3] = 255;
+}
+const normal = new T.DataTexture(noise, 128, 128);
+normal.wrapS = normal.wrapT = T.RepeatWrapping;
+normal.repeat.set(80, 40);
+normal.needsUpdate = true;
+finishes.concrete.normalMap = normal;
 const materials = new Map<number, T.MeshStandardMaterial>(),
   shapes = new Map<string, T.BufferGeometry>();
 export function standard(color: number, metalness = 0.65, roughness = 0.35) {
@@ -30,6 +75,15 @@ export const light = (color: number) =>
 export const strip = light(0xe2f6ff),
   green = light(0x35e6a1),
   red = light(0xff4545);
+for (const m of [
+  finishes.brushed,
+  finishes.machined,
+  finishes.structure,
+  finishes.polymer,
+  finishes.fabric,
+  finishes.copper,
+])
+  materials.set(m.color.getHex(), m);
 function finish(c: Finish) {
   if (typeof c !== "number") return c;
   if (!materials.has(c))
@@ -44,13 +98,26 @@ function finish(c: Finish) {
           })
         : standard(
             c,
-            [ink, 0x20426a, 0x172c47, 0xe5a178, 0xb66f48, 0x80462e].includes(c)
+            [
+              ink,
+              0x214671,
+              0x20426a,
+              0x172c47,
+              0xe5a178,
+              0xb66f48,
+              0x80462e,
+            ].includes(c)
               ? 0.06
               : 0.68,
             [ink, 0x20426a, 0x172c47].includes(c) ? 0.77 : 0.34,
           ),
     );
-  return materials.get(c)!;
+  const m = materials.get(c)!;
+  if (c === 0x20426a || c === 0x172c47) {
+    m.roughness = 0.92;
+    m.metalness = 0;
+  }
+  return m;
 }
 function shape(key: string, make: () => T.BufferGeometry) {
   if (!shapes.has(key)) shapes.set(key, make());
@@ -155,11 +222,15 @@ coated.onBeforeCompile = (shader) => {
     shader.fragmentShader
       .replace(
         "#include <roughnessmap_fragment>",
-        "float roughnessFactor=surface.y;",
+        "float roughnessFactor=surface.y+.017*(fract(sin(dot(gl_FragCoord.xy,vec2(.127,1.913)))*457.2)-.5);",
       )
       .replace(
         "#include <metalnessmap_fragment>",
         "float metalnessFactor=surface.x;",
+      )
+      .replace(
+        "#include <lights_physical_fragment>",
+        "#include <lights_physical_fragment>\n#ifdef USE_CLEARCOAT\nmaterial.clearcoat*=1.-smoothstep(.42,.65,surface.y);\n#endif",
       );
 };
 // Bake rigid subassemblies, keeping moving joints and special finishes independent.
@@ -172,7 +243,8 @@ export function bake(p: Part) {
     let mat = o.material as T.Material;
     const g = o.geometry.index ? o.geometry.toNonIndexed() : o.geometry.clone();
     g.applyMatrix4(inverse.clone().multiply(o.matrixWorld));
-    if (!("map" in mat && mat.map)) g.deleteAttribute("uv");
+    if (!("map" in mat && mat.map) && mat !== finishes.concrete)
+      g.deleteAttribute("uv");
     if (
       mat instanceof T.MeshStandardMaterial &&
       (materials.get(mat.color.getHex()) === mat || materials.get(gold) === mat)

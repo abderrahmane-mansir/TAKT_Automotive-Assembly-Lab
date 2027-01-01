@@ -1,3 +1,5 @@
+import { serviceBay } from "./services";
+import { finishes } from "./parts";
 import * as T from "three";
 import {
   box,
@@ -89,7 +91,8 @@ export function production(
   const hall = group(scene),
     fixed = group(hall);
   const paint = coating(hall, body, metal);
-  box(fixed, 0x313b46, 34, -0.09, 0, 36, 0.17, 18);
+  serviceBay(hall, 34, -8.88);
+  box(fixed, finishes.concrete, 34, -0.09, 0, 36, 0.17, 18);
   box(fixed, dark, 34, 2.75, -8.95, 36, 5.5, 0.18);
   for (let x = 16; x <= 52; x += 4) {
     box(fixed, steel, x, 2.8, -8.75, 0.21, 5.6, 0.21);
@@ -237,8 +240,16 @@ export function production(
     const home = node.position.clone(),
       supply = V(34 + x, 0.63 + y, z).add(home);
     stock.add(node);
-    node.userData.vehicle = body.name;
+    Object.assign(node.userData, {
+      vehicle: body.name,
+      id: body.name + "-" + (node.name || "module-" + modules.length),
+      home,
+      pickup: supply,
+      operation: [start, end],
+    });
     modules.push((t) => {
+      node.userData.state =
+        t < start ? "STAGED" : t < end ? "TRANSFER" : "ATTACHED";
       const target = t >= end ? parent : stock;
       if (node.parent !== target) target.add(node);
       if (t >= end) node.position.copy(home);
@@ -275,7 +286,13 @@ export function production(
         [35.09, 3.04, 35.8, 3.53],
         [32, 0, 36, 2.59],
         [30, 0, 31, 4],
+        [16.9, -1.9, 23, 1.9],
+        [23.1, -4, 30, 4],
+        [37.8, 2, 38.3, 2.5],
+        [31, 4.52, 37, 4.6],
+        [32, 2.96, 33.04, 3.59],
       ],
+      hall,
     );
   // Slide the two far-side closures clear of the cabin loading aisle.
   const slide = group(hall, 34, 0.63, 0);
@@ -425,6 +442,13 @@ export function production(
   twin.position.z = -0.6;
   hall.add(twin);
   const hd = parts.get("HoodShell")!;
+  const drain = new T.InstancedMesh(
+      new T.CylinderGeometry(0.006, 0.011, 0.21, 5),
+      spray,
+      36,
+    ),
+    drop = new T.Matrix4();
+  hall.add(drain);
   let last = -1,
     previousColor = -1;
   function update(t: number, color: number) {
@@ -464,6 +488,20 @@ export function production(
       o.material.opacity = (1 - u) * 0.52;
       o.visible = t > 102 && t < 110;
     });
+    drain.visible = t >= 107 && t < 110;
+    if (drain.visible) {
+      for (let j = 0; j < 36; j++)
+        drain.setMatrixAt(
+          j,
+          drop.makeTranslation(
+            x - 1.92 + (3.84 * (j % 18)) / 17,
+            body.position.y + 0.21 - ((t * 1.7 + j * 0.27) % 1) * 0.97,
+            j < 18 ? -0.71 : 0.71,
+          ),
+        );
+      drain.instanceMatrix.needsUpdate = true;
+      drain.computeBoundingSphere();
+    }
     rinse.visible = t >= 96 && t < 98;
     test.visible = t >= 181 && t < 184;
     spray.opacity = 0.19 + 0.061 * Math.sin(t * 24);

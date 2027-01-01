@@ -1,3 +1,4 @@
+import { walkway } from "./walkway";
 
 import * as T from "three";
 import { bay, ease, type Cycle } from "./simulation";
@@ -17,6 +18,35 @@ export function carriers(scene: Part, debug: boolean) {
     door = worker(stations[0], 1),
     fitter = worker(stations[1], 0),
     qc = worker(stations[2], 2);
+  const lane = [
+    [-2, -1.05, 2, 1.05],
+    [-3, 1, -2.38, 3.8],
+    [2.38, 1, 3, 3.8],
+  ];
+  const carry = walkway(
+    [
+      [-0.36, 2.54],
+      [-0.36, 1.52],
+    ],
+    [...lane, [0.01, 2.04, 0.87, 2.67]],
+    stations[0],
+  );
+  const testPath = walkway(
+    [
+      [0.78, 2.51],
+      [0.78, 1.486],
+    ],
+    [...lane, [-0.08, 1.8, 0.46, 2.24]],
+    stations[2],
+  );
+  const fitPath = walkway(
+    [
+      [0.5, 3.01],
+      [0.5, 1.46],
+    ],
+    [...lane, [0.91, 1.2, 1.69, 3.4]],
+    stations[1],
+  );
   const rigs = positions.map((_, i) => lift(scene, i));
   let states = positions.map(
     (p) => new DoorState(vehicleId(1), p, "Connected"),
@@ -109,6 +139,7 @@ export function carriers(scene: Part, debug: boolean) {
     const approach = span(29, 30.6, 47.5, 49),
       grip = span(30, 30.8, 37.9, 38.6) + span(39, 40, 47.4, 48);
     right.set(0.882 - 0.94 * Math.cos(opening), 1.45, handleZ);
+    const at = carry(approach);
     door.pose(
       t,
       task(t, [
@@ -124,8 +155,8 @@ export function carriers(scene: Part, debug: boolean) {
         [47.5, "Inspect"],
         [49, "Return"],
       ]),
-      -0.32 + 0.16 * opening,
-      2.54 - approach * 1.02 + approach * (handleZ - 0.91),
+      at.x,
+      at.z + approach * (handleZ - 0.91),
       1.02 * approach - (handleZ - 0.91),
       stride(
         [29, 30.6],
@@ -178,6 +209,7 @@ export function carriers(scene: Part, debug: boolean) {
       walk = span(54, 56, 68.8, 72),
       inward = (2.502 - tcp.z) * span(56, 57, 70, 71) - 0.32 * walk;
     right.set(0.918, tcp.y + 0.398, tcp.z + 0.222);
+    const fp = fitPath(Math.max(0, Math.min(1, (0.33 + inward) / 1.55)));
     fitter.pose(
       t,
       task(t, [
@@ -193,8 +225,8 @@ export function carriers(scene: Part, debug: boolean) {
         [69, "Inspect"],
         [72, "Return"],
       ]),
-      0.38 + 0.19 * walk,
-      2.68 + 0.32 * walk - (2.502 - tcp.z) * span(56, 57, 70, 71),
+      fp.x,
+      fp.z,
       inward,
       stride([54, 56], [57, 59], [60, 63], [63, 64], [67, 70], [70, 72]),
       -0.46 * walk,
@@ -211,6 +243,7 @@ export function carriers(scene: Part, debug: boolean) {
     right.set(0.89 + 0.68 * front, 1.43, 1.116);
     if (record) right.set(1.02, 1.11, 2.32);
     left.set(0.36, 1.288, 2.14);
+    const qp = testPath(approachQC);
     qc.pose(
       t,
       task(t, [
@@ -222,8 +255,8 @@ export function carriers(scene: Part, debug: boolean) {
         [89, "Return"],
         [90, "Release"],
       ]),
-      0.67 + 0.68 * front,
-      2.51 - 1.024 * approachQC,
+      qp.x + 0.6 * front,
+      qp.z,
       1.024 * approachQC + 0.68 * front,
       stride([81, 82.6], [83.5, 84.6], [86.8, 87.8], [87, 89]),
       0.23 * record,

@@ -102,7 +102,7 @@ export function coating(
         "#include <roughnessmap_fragment>",
         `#include <roughnessmap_fragment>
  vec3 p=panel;
- float wet=smoothstep(p.y-.035,p.y+.035,bath);
+ float coatMask=0.; float wet=smoothstep(p.y-.035,p.y+.035,bath);
  diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.073,.098,.124),wet);
  if(layer>=0.){
  vec3 n=normalize(cross(dFdx(p),dFdy(p)));
@@ -112,6 +112,9 @@ export function coating(
  float visibleSide=step((p.z>0.?side.x:side.y)-.035,abs(p.z))*smoothstep(.06,.35,abs(n.z))*step(.48,abs(p.z));
  float visibleTop=step(top-.038,p.y)*smoothstep(.07,.4,abs(n.y))*step(.68,p.y);
  vec4 band=vec4(abs(p.y-.46),abs(p.y-1.045),abs(abs(p.z)-.57),abs(abs(p.z)-.19));
+ float dz=1.21-abs(p.z),dy=1.79-.51*smoothstep(.63,1.43,abs(p.x+.45))-p.y;
+ visibleSide*=1.-smoothstep(.54,.82,dz);visibleTop*=1.-smoothstep(.58,.85,dy);
+ band.xy=abs(vec2(p.y-.46,p.y-1.045)+dz*.09);
  vec4 coverage=(1.-smoothstep(vec4(.28,.36,.22,.22),vec4(.42,.51,.36,.36),band))*vec4(visibleSide,visibleSide,visibleTop,visibleTop);
  vec4 advance=smoothstep(vec4(-.15),vec4(.15),sweep-p.x*vec4(1.,-1.,1.,-1.));
  vec4 hit=advance*coverage;
@@ -121,9 +124,13 @@ export function coating(
  float base=layer<1.?0.:layer<2.?fresh:prev;
  float gloss=layer<2.?0.:layer<3.?fresh:prev;
  diffuseColor.rgb=mix(mix(diffuseColor.rgb,vec3(.51,.545,.56),primer),tone,base);
- roughnessFactor=mix(mix(roughnessFactor,.56,primer),.14,gloss);
+ coatMask=gloss;roughnessFactor=mix(mix(roughnessFactor,.56,primer),.17,gloss);diffuseColor.rgb*=1.+.021*base*sin(4571.*p.x+3297.*p.z);
  }`,
       );
+    s.fragmentShader = s.fragmentShader.replace(
+      "#include <lights_physical_fragment>",
+      "#include <lights_physical_fragment>\n#ifdef USE_CLEARCOAT\nmaterial.clearcoat*=coatMask;\n#endif",
+    );
   };
   const arms = sides.map((side) => {
     const rail = group(scene, 27),
@@ -167,11 +174,20 @@ export function coating(
         i,
         -2.52 + 5.04 * ease(phase, i + 0.09, i + 0.86),
       );
-    const row = Math.min(3, Math.floor(phase)),
-      u = phase - row;
-    const f = ease(u, 0.86, 1),
+    const pass = Math.floor(phase),
+      fraction = phase - pass;
+    const row = fraction < 0.09 ? (pass + 3) % 4 : pass,
+      u = fraction < 0.09 ? fraction + 1 : fraction;
+    const f =
+        t >= 139
+          ? ease(1 + (t - 139) * 0.5, 0.86, 1.09)
+          : phase < 0.09 && t <= 115.18
+            ? 1
+            : ease(u, 0.86, 1.09),
       next = (row + 1) % 4;
-    const x = (row % 2 ? -1 : 1) * uniforms.sweep.value.getComponent(row);
+    const x =
+      (row % 2 ? -1 : 1) *
+      (u >= 1 ? 2.52 : uniforms.sweep.value.getComponent(row));
     const reach = ease(t, 113, 115) - ease(t, 139, 141);
     const a = (row < 2 ? 1 : 0) + (Number(next < 2) - Number(row < 2)) * f;
     const crown = 0.51 * ease(Math.abs(x + 0.45), 0.63, 1.43);

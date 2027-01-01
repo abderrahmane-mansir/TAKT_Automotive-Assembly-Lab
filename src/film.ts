@@ -50,7 +50,8 @@ export function compose(d: Director, t: number, view: number, u: number) {
     aim(x, 1.55, 0, 3.35 - drift, 2.75 + drift * 0.42, 5.85);
   else if (view === 14)
     aim(x + 0.12, 1.49, 1.58, 2.75 - drift * 0.83, 1.73, 4.29);
-  else if (view === 15) aim(x + 0.88, 1.03, 1.23, 1.56 - drift, 0.91, 3.24);
+  else if (view === 15)
+    aim(x + 1.325, 1.04, 1.44, 2.44 - 0.25 * drift, 1.18, 1.26);
   else if (view === 16) aim(x + 0.5, 1.4, 0, 4.6, 2.21, 6.5);
   else if (view === 17) aim(x, 1.28, 0, 5.5 - 2 * drift, 1.35, 4.76 + drift);
   else aim(x, 1.75, 0, 4.72, 3.78, 7);

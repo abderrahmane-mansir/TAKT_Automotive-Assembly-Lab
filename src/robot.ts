@@ -234,6 +234,14 @@ export function robot(
   const shoulder = link(turret, upper, radius, color, id),
     pivot = group(shoulder, 0, upper);
   const elbow = link(pivot, fore, radius * 0.76, color, "");
+  // The strain-relief loop flexes with the elbow without rebuilding tube vertices.
+  const loop = group(pivot, 0, 0, radius * 0.93);
+  tube(loop, ink, 0.024, [
+    [-radius * 0.55, -0.32, 0],
+    [-radius * 1.1, 0.06, 0.04],
+    [-radius * 0.45, 0.285, 0.03],
+    [0.11, 0.215, 0],
+  ]);
   const wrist = group(elbow, 0, fore);
   cyl(wrist, color, 0, 0, 0, 0.17, 0.294, "z");
   for (const k of sides) cyl(wrist, dark, 0, 0, k * 0.151, 0.126, 0.023, "z");
@@ -346,6 +354,15 @@ export function robot(
     );
   }
   const center = x - side * (tool === "grip" ? 2.61 : 1.97);
+  base.name = id;
+  const angles = [0, 0, 0, 0];
+  base.userData.axes = () => {
+    angles[0] = turret.rotation.y;
+    angles[1] = shoulder.rotation.z;
+    angles[2] = elbow.rotation.z;
+    angles[3] = spindle.rotation.y;
+    return angles;
+  };
   const axisX = V(1, 0, 0);
   const inverse = new T.Quaternion(),
     orientation = new T.Quaternion().setFromAxisAngle(
@@ -435,6 +452,15 @@ export function robot(
       fore,
       limit,
     );
+    base.userData.operation = !reachable
+      ? "unreachable"
+      : job?.fire
+        ? "operate"
+        : job?.close
+          ? "clamp"
+          : reach
+            ? "positioning"
+            : "idle";
     if (!reachable) {
       if (mist) mist.visible = false;
       sparks.visible = false;
@@ -444,6 +470,8 @@ export function robot(
     turret.rotation.y += Math.atan2(Math.sin(delta), Math.cos(delta));
     shoulder.rotation.z = angle;
     elbow.rotation.z = -bend;
+    loop.rotation.z = -bend * 0.43;
+    loop.scale.y = 0.93 + 0.16 * Math.sin(bend);
     elbow.getWorldQuaternion(inverse);
     wrist.quaternion.copy(inverse.invert()).multiply(orientation);
     spindle.rotation.y = job ? job.angle : grip ? 0 : reach * 0.46;

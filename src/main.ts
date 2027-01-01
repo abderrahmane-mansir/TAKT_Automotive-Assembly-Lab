@@ -1,3 +1,7 @@
+import { signals } from "./signals";
+import { serviceBay } from "./services";
+import { grade } from "./grade";
+import { uniform, disposeAssets } from "./assets";
 import { production } from "./production";
 import { compose, cutAt, liveView } from "./film";
 import { shop } from "./shop";
@@ -24,7 +28,12 @@ async function boot() {
       "WebGL 2 is unavailable. Enable hardware acceleration and reopen in a WebGL 2 browser.",
     );
   await stage(1, "Loading materials…");
-  const { scene, renderer, camera, dispose, sun } = studio();
+  const { scene, renderer, camera, dispose, sun } = await studio();
+  await uniform();
+  const post =
+    quality === 2 && renderer.extensions.has("EXT_color_buffer_float")
+      ? grade(renderer, camera)
+      : null;
   const params = new URLSearchParams(location.search);
   const dev = import.meta.env.DEV;
   const cycle = new Cycle(),
@@ -35,6 +44,7 @@ async function boot() {
   const plant = group(scene),
     hall = warehouse(plant, undefined, structural);
   const structure = group(plant);
+  serviceBay(hall.root, 0, -9.35);
   const cell = structural ? shop(structure, dev && params.has("debug")) : null;
   const run = cell
     ? (c: Cycle) => cell.update(c.time)
@@ -51,6 +61,8 @@ async function boot() {
     cars.terminal.paint.color.set(0x16487c);
   }
   const line = cell ? production(plant, cell, cars.terminal) : null;
+  const telemetry = signals(plant, cycle);
+  Object.assign(window, { taktMachines: telemetry.machines });
   const fine: import("three").Object3D[] = [];
   plant.traverse((o) => {
     if (o.userData.fine) fine.push(o);
@@ -79,7 +91,7 @@ async function boot() {
     director.focus(innerWidth < 650 ? 1 : 0);
   }
   const monitor = $("body > pre");
-  monitor.hidden = !(dev && params.has("perf"));
+  monitor.hidden = !params.has("perf");
   const record = structural && params.has("record"),
     film = $("#film");
   let reel = -1;
@@ -144,7 +156,7 @@ async function boot() {
   if (params.has("showcase") || record) show(true);
   function draw(now: number, fixed?: number) {
     if (document.hidden && !record) return;
-    if (!record) raf = requestAnimationFrame(draw);
+    if (!record && fixed === undefined) raf = requestAnimationFrame(draw);
     if (!cycle.running && reel < 0) start = frames = 0;
     const dt = last ? Math.max(0, Math.min(0.25, (now - last) / 1000)) : 0;
     last = now;
@@ -197,6 +209,7 @@ async function boot() {
         cars.update(cycle, ui.color());
         run(cycle);
       }
+      telemetry.update();
       sun.position.x = 5 + director.controls.target.x;
       sun.target.position.x = director.controls.target.x;
 
@@ -218,7 +231,8 @@ async function boot() {
       camera.near = near;
       camera.updateProjectionMatrix();
     }
-    renderer.render(scene, camera);
+    if (post) post.draw(scene);
+    else renderer.render(scene, camera);
     if (!start) start = now;
     frames++;
     if (now - start > 1600) {
@@ -229,7 +243,9 @@ async function boot() {
           (1000 / ms).toFixed(1) + " FPS  " + ms.toFixed(1) + " ms",
           render.calls + " draws  " + render.triangles + " triangles",
           memory.geometries + " geometries  " + memory.textures + " textures",
-          ["low", "medium", "high"][quality] + "  DPR " + ratio.toFixed(2),
+          ["Performance", "Balanced", "Ultra"][quality] +
+            "  DPR " +
+            ratio.toFixed(2),
         ].join("\n");
       if (
         !record &&
@@ -253,6 +269,8 @@ async function boot() {
   window.addEventListener("pagehide", (e) => {
     if (!e.persisted) {
       cancelAnimationFrame(raf);
+      post?.dispose();
+      disposeAssets();
       bench.dispose();
       director.controls.dispose();
       dispose();
@@ -274,7 +292,7 @@ async function boot() {
         refresh: () => (dirty = true),
       },
     });
-  if (record)
+  if (record || dev)
     Object.assign(window, {
       renderFrame: (i: number) => {
         draw(performance.now(), i / 30);

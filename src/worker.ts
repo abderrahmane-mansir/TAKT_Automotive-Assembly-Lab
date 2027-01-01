@@ -1,4 +1,5 @@
-﻿import * as T from "three";
+import { pattern } from "./assets";
+import * as T from "three";
 import {
   group,
   box,
@@ -47,7 +48,13 @@ function oval(
 }
 function link(p: Part, len: number, r: number, cloth: number, cuff: boolean) {
   const n = group(p);
-  cyl(n, cloth, 0, len / 2, 0, r, len, "y", 12, r * 1.14);
+  mesh(
+    n,
+    pattern(
+      cloth === navy ? (cuff ? "Cuff" : "Sleeve") : cuff ? "Shin" : "Thigh",
+    ),
+    cloth,
+  );
   oval(n, cloth, 0, 0, 0, r, r, r);
   if (cuff) {
     cyl(n, alu, 0, 0.074, 0, r * 1.06, 0.031, "y", 12);
@@ -99,7 +106,7 @@ export function worker(parent: Part, index: number) {
     helmet = [gold, 0xf7f8fe, 0xff6a15][index];
   root.name = ["Wheel assist", "Closures", "Metrology"][index];
   box(coat, pants, 0, 0.025, 0, 0.339, 0.195, 0.231, 0.065);
-  cyl(coat, navy, 0, 0.298, 0, 0.17, 0.435, "y", 16, 0.216).scale.z = 0.67;
+  mesh(coat, pattern("Jacket"), navy);
   box(coat, ink, 0, 0.108, 0, 0.361, 0.062, 0.239, 0.025);
   box(coat, steel, 0, 0.108, -0.121, 0.073, 0.048, 0.013);
   cyl(coat, alu, 0, 0.225, 0, 0.188, 0.033, "y", 16, 0.195).scale.z = 0.68;
@@ -121,12 +128,19 @@ export function worker(parent: Part, index: number) {
     oval(coat, navy, s * 0.184, 0.424, 0, 0.08, 0.084, 0.117);
     box(coat, alu, s * 0.118, 0.319, -0.12, 0.117, 0.014, 0.009);
   }
+  for (const s of sides) {
+    box(coat, alu, 0.126 * s, 0.235, -0.102, 0.102, 0.025, 0.021);
+    box(coat, steel, 0.126 * s, 0.235, 0.102, 0.102, 0.025, 0.021);
+  }
+  box(coat, 0xe8eef1, 0.104, 0.359, -0.153, 0.069, 0.08, 0.007);
+  box(coat, navy, 0.104, 0.38, -0.16, 0.056, 0.014, 0.006);
   bake(coat);
-  oval(head, skin, 0, 0.041, 0, 0.108, 0.145, 0.111);
-  oval(head, skin, 0, 0.009, -0.105, 0.021, 0.028, 0.024);
+  mesh(head, pattern("Face"), skin);
+  oval(head, 0x774233, 0, -0.029, -0.107, 0.031, 0.004, 0.006);
+  oval(head, skin, 0, 0.009, -0.112, 0.021, 0.028, 0.024);
   oval(head, ink, 0, 0.073, 0.032, 0.113, 0.121, 0.101);
-  box(head, 0x203344, 0, 0.048, -0.079, 0.207, 0.047, 0.072, 0.021);
-  box(head, steel, 0, 0.056, -0.117, 0.166, 0.006, 0.004);
+  box(head, 0x203344, 0, 0.048, -0.095, 0.207, 0.047, 0.072, 0.021);
+  box(head, steel, 0, 0.056, -0.13, 0.166, 0.006, 0.004);
   for (const s of sides) {
     oval(head, skin, s * 0.105, 0.018, 0, 0.017, 0.036, 0.023);
     box(head, ink, s * 0.105, 0.05, -0.02, 0.013, 0.024, 0.117);
@@ -135,6 +149,10 @@ export function worker(parent: Part, index: number) {
   oval(head, helmet, 0, 0.132, 0, 0.133, 0.107, 0.135);
   cyl(head, helmet, 0, 0.119, -0.024, 0.145, 0.021);
   box(head, helmet, 0, 0.226, 0, 0.056, 0.029, 0.151, 0.014);
+  for (const s of sides) {
+    box(head, helmet, s * 0.052, 0.212, 0, 0.013, 0.022, 0.145, 0.006);
+    box(head, alu, s * 0.113, 0.15, 0, 0.012, 0.016, 0.118);
+  }
   bake(head);
   const limbs = sides.map((s) => {
     const arm = limb(root, false),
@@ -149,7 +167,18 @@ export function worker(parent: Part, index: number) {
       box(hand, gold, 0, 0.031, -0.1, 0.096, 0.052, 0.094, 0.014);
       cyl(hand, alu, 0, 0.014, -0.17, 0.014, 0.091, "z");
     }
-    box(shoe, ink, 0, -0.034, -0.043, 0.147, 0.116, 0.269, 0.041);
+    mesh(shoe, pattern("Boot"), ink);
+    for (let j = 0; j < 3; j++)
+      box(
+        shoe,
+        steel,
+        0,
+        0.012 + j * 0.012,
+        -0.101 + j * 0.011,
+        0.088,
+        0.006,
+        0.009,
+      );
     box(shoe, 0x38342c, 0, -0.082, -0.043, 0.153, 0.033, 0.278, 0.013);
     box(shoe, gold, 0, -0.023, -0.14, 0.12, 0.014, 0.021);
     bake(shoe);
@@ -207,7 +236,7 @@ export function worker(parent: Part, index: number) {
           swing = phase > 1 ? Math.sin(Math.PI * (phase - 1)) : 0;
         shoe.position.set(
           0.119 * s,
-          0.099 + 0.092 * swing * stride,
+          0.099 + 0.061 * swing * stride,
           (0.32 * (phase - 2 * ease(phase, 1, 2)) - 0.16) *
             Math.min(1, Math.abs(gait)),
         );
