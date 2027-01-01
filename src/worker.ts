@@ -73,6 +73,10 @@ function limb(p: Part, leg: boolean) {
   }
   return (start: T.Vector3, end: T.Vector3, s: number) => {
     axis.subVectors(end, start);
+    if (!leg && axis.lengthSq() > (a + b) ** 2) {
+      axis.setLength(a + b - 0.001);
+      end.copy(start).add(axis);
+    }
     const length = Math.max(0.03, axis.length()),
       along = (a * a - b * b + length * length) / (2 * length);
     axis.normalize();
@@ -113,6 +117,10 @@ export function worker(parent: Part, index: number) {
   cyl(coat, pants, 0, 0.532, 0, 0.098, 0.052);
   box(coat, navy, 0, 0.37, 0.122, 0.276, 0.147, 0.031, 0.014);
   box(coat, alu, 0, 0.407, 0.14, 0.203, 0.018, 0.009);
+  for (const s of sides) {
+    oval(coat, navy, s * 0.184, 0.424, 0, 0.08, 0.084, 0.117);
+    box(coat, alu, s * 0.118, 0.319, -0.12, 0.117, 0.014, 0.009);
+  }
   bake(coat);
   oval(head, skin, 0, 0.041, 0, 0.108, 0.145, 0.111);
   oval(head, skin, 0, 0.009, -0.105, 0.021, 0.028, 0.024);
@@ -145,6 +153,17 @@ export function worker(parent: Part, index: number) {
     box(shoe, 0x38342c, 0, -0.082, -0.043, 0.153, 0.033, 0.278, 0.013);
     box(shoe, gold, 0, -0.023, -0.14, 0.12, 0.014, 0.021);
     bake(shoe);
+    for (let j = 0; j < 4; j++)
+      oval(
+        hand,
+        ink,
+        s * (j - 1.5) * 0.019,
+        -0.027,
+        -0.042,
+        0.012,
+        0.036,
+        0.025,
+      );
     bake(hand);
     return { s, arm, leg, hand, shoe, hip: V(), shoulder: V(), target: V() };
   });
@@ -173,7 +192,14 @@ export function worker(parent: Part, index: number) {
       body.rotation.x = -0.57 * lean;
       body.rotation.y = 0.062 * Math.sin(gait * Math.PI);
       head.rotation.x = -0.12 - 0.18 * reach + 0.045 * breath;
-      head.rotation.y = 0.14 * Math.sin(0.86 * t + index) - 0.22 * reach;
+      head.rotation.y =
+        0.08 * Math.sin(0.86 * t + index) * (1 - reach) +
+        reach *
+          T.MathUtils.clamp(
+            Math.atan2(x - right.x, Math.max(0.1, z - right.z)) - yaw,
+            -0.65,
+            0.65,
+          );
       body.updateMatrix();
       root.updateWorldMatrix(true, false);
       for (const { s, arm, leg, hand, shoe, hip, shoulder, target } of limbs) {

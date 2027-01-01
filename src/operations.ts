@@ -1,4 +1,4 @@
-import { downstreamFinish } from "./finish";
+
 import * as T from "three";
 import { bay, ease, type Cycle } from "./simulation";
 import { doorJob, wheelJob, route } from "./flow";
@@ -66,7 +66,7 @@ export function carriers(scene: Part, debug: boolean) {
       Math.max(...ranges.map(([a, b]) => Math.sin(Math.PI * e(a, b))));
     car.root.name = id;
     car.root.position.set(x, 0.58, 0);
-    downstreamFinish(car.paint, color, t);
+    car.paint.color.set(color);
     gear.update(t);
     results.clear();
     const station =

@@ -1,4 +1,5 @@
-﻿import * as T from "three";
+import { walkway } from "./walkway";
+import * as T from "three";
 import { frame, Registry, door, closures } from "./vehicle";
 import {
   batches,
@@ -294,6 +295,18 @@ export function shop(scene: Part, debug: boolean) {
       });
     }),
   );
+  const path = walkway(
+    [
+      [9.98, 2.9],
+      [10.47, 2.9],
+      [10.47, 1.57],
+    ],
+    [
+      [9.47, 1.99, 10.09, 2.37],
+      [8.5, -1.24, 13.5, 1.24],
+    ],
+  );
+  const previous = V();
   const targets = [V(), V(), V()];
   const check = { threshold: 0.65 };
   function update(t: number) {
@@ -441,7 +454,7 @@ export function shop(scene: Part, debug: boolean) {
     parts.get("HoodShell")!.rotation.z = 0.854 * pulse(84, 85, 86, 87);
     parts.get("TailgateShell")!.rotation.z = -0.4 * pulse(81, 82, 82.25, 83);
     weld.update(t, installed);
-    const previous = V(-2.47, 1.7, 1.06);
+    previous.set(-2.47, 1.7, 1.06);
     datums.forEach(([, x, y, z], i) =>
       previous.lerp(
         hand.set(x, Y + y, z + 0.328),
@@ -459,9 +472,7 @@ export function shop(scene: Part, debug: boolean) {
     [
       [-12, -4.38, 1, 24],
       [4.27, 3, 18, 25],
-      [9.78, 2.18, 84, 91.6],
     ].forEach(([x, z, a, b], i) => {
-      if (i === 2) return;
       const reach = pulse(a, a + 0.8, b - 0.76, b);
       people[i].pose(
         t,
@@ -481,6 +492,7 @@ export function shop(scene: Part, debug: boolean) {
     const tap = pulse(90.5, 91, 91.5, 92);
     hand.set(10.36, 1.384, 1.105);
     if (tap) hand.set(9.94, 1.118, 2.48);
+    const foot = path(step);
     people[2].pose(
       t,
       contact
@@ -490,11 +502,11 @@ export function shop(scene: Part, debug: boolean) {
           : step
             ? "Walk"
             : "LookAtTarget",
-      9.98 + 0.174 * step,
-      2.87 - 1.372 * step,
-      1.372 * step,
+      foot.x,
+      foot.z,
+      foot.x - 9.98 + 2.9 - foot.z,
       Math.abs(Math.sin(Math.PI * step)),
-      0.39 * tap,
+      0.39 * tap - 1.45 * (ease(step, 0, 0.1) - ease(step, 0.4, 0.58)),
       0.55 * (contact + tap),
       contact + tap,
       hand,
@@ -512,5 +524,5 @@ export function shop(scene: Part, debug: boolean) {
       ].join("\n");
     return checks;
   }
-  return { update, body, parts, installed, weld, check };
+  return { update, body, parts, installed, weld, check, doors, metal };
 }

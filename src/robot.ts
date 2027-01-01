@@ -346,6 +346,7 @@ export function robot(
     );
   }
   const center = x - side * (tool === "grip" ? 2.61 : 1.97);
+  const axisX = V(1, 0, 0);
   const inverse = new T.Quaternion(),
     orientation = new T.Quaternion().setFromAxisAngle(
       V(1, 0, 0),
@@ -353,7 +354,13 @@ export function robot(
     );
   return (
     time: number,
-    job?: { point: T.Vector3; close: number; fire: boolean; angle: number },
+    job?: {
+      point: T.Vector3;
+      close: number;
+      fire: boolean;
+      angle: number;
+      tilt?: number;
+    },
   ) => {
     const t =
         (tool === "weld"
@@ -406,14 +413,17 @@ export function robot(
       T.MathUtils.lerp(2.12, targetY + lift, reach),
       T.MathUtils.lerp(z - sign * (grip ? 0.28 : 0.92), targetZ, reach),
     );
-    if (job) goal.copy(job.point);
+    if (job) {
+      goal.copy(job.point);
+      if (job.tilt !== undefined) orientation.setFromAxisAngle(axisX, job.tilt);
+    }
     marker.position.copy(goal);
     offset
       .set(0, 0.67, 0)
       .applyQuaternion(orientation)
       .add(goal)
       .sub(base.position);
-    turret.rotation.y = -Math.atan2(offset.z, offset.x) - rotation;
+    const yaw = -Math.atan2(offset.z, offset.x) - rotation;
     const {
       shoulder: angle,
       bend,
@@ -425,6 +435,13 @@ export function robot(
       fore,
       limit,
     );
+    if (!reachable) {
+      if (mist) mist.visible = false;
+      sparks.visible = false;
+      return false;
+    }
+    const delta = yaw - turret.rotation.y;
+    turret.rotation.y += Math.atan2(Math.sin(delta), Math.cos(delta));
     shoulder.rotation.z = angle;
     elbow.rotation.z = -bend;
     elbow.getWorldQuaternion(inverse);
@@ -432,10 +449,11 @@ export function robot(
     spindle.rotation.y = job ? job.angle : grip ? 0 : reach * 0.46;
     ram.position.y = job?.close !== undefined ? 0.066 * (1 - job.close) : 0;
     if (mist)
-      mist.visible =
-        reachable &&
-        t > (side < 0 ? 15.8 : 18.25) &&
-        t < (side < 0 ? 18.45 : 20.95);
+      mist.visible = job
+        ? job.fire
+        : reachable &&
+          t > (side < 0 ? 15.8 : 18.25) &&
+          t < (side < 0 ? 18.45 : 20.95);
     if (flash) {
       const age = job
         ? job.fire

@@ -35,6 +35,8 @@ export function weldCell(
       debug,
     ),
   );
+  const tasks = guns.map((_, i) => welds.filter((w) => w.robot === i));
+  const floorSpots = welds.slice(0, 4);
   const records = new Map<string, string>(),
     done = new Set<string>();
   for (const w of welds) {
@@ -91,7 +93,7 @@ export function weldCell(
           records.set(w.id, "COMPLETE");
         }
       guns.forEach((gun, i) => {
-        const list = welds.filter((w) => w.robot === i);
+        const list = tasks[i];
         const w = list.find((w) => w.time + 2 > t) ?? list[list.length - 1];
         const u = t - w.time,
           state = weldState(u),
@@ -128,7 +130,7 @@ export function weldCell(
         if (u >= 0 && u < 2) records.set(w.id, state);
       });
       if (t >= 35)
-        release(welds.slice(0, 4), done, t >= 36 && positionsAt(t).floor > 0);
+        release(floorSpots, done, t >= 36 && positionsAt(t).floor > 0);
       if (t >= 67) release(welds, done, t >= 68 && positionsAt(t).frame > 0);
     },
   };

@@ -38,6 +38,12 @@ export interface ProductionEvent {
 }
 export class Cycle {
   structural = false;
+  get end() {
+    return this.structural ? 192 : duration;
+  }
+  get gate() {
+    return this.structural ? 184 : 90;
+  }
   loop = 0;
   time = 0;
   running = true;
@@ -51,7 +57,11 @@ export class Cycle {
   }
   private record(eventType: ProductionEvent["eventType"], status: string) {
     const eventId = this.unit + "-" + eventType;
-    if (this.events.at(-1)?.eventId === eventId) return;
+    if (
+      this.events.at(-1)?.eventId === eventId ||
+      (this.structural && this.events.some((ev) => ev.eventId === eventId))
+    )
+      return;
     this.events.push({
       eventId,
       timestamp: Date.now(),
@@ -70,15 +80,15 @@ export class Cycle {
     if (this.locked) return;
     this.running = false;
     this.time = Math.max(
-      this.phase === "reworked" ? 90 : 0,
-      Math.min(this.phase === "armed" ? 90 : duration, time),
+      this.phase === "reworked" ? this.gate : 0,
+      Math.min(this.phase === "armed" ? this.gate : this.end, time),
     );
   }
   inject() {
     if (this.phase !== "normal") return;
     this.phase = "armed";
     this.loop = 0;
-    this.time = 87;
+    this.time = this.gate - 3;
     this.running = true;
   }
   repair() {
@@ -100,12 +110,21 @@ export class Cycle {
       return;
     }
     this.time += dt;
+    if (this.structural && this.phase === "armed" && this.time >= this.gate) {
+      this.time = this.gate;
+      this.phase = "held";
+      this.running = false;
+      this.record("DEFECT_DETECTED", "hold");
+      return;
+    }
     if (this.structural) {
       if (this.loop) {
         const [a, b] = intervals[this.loop];
         if (this.time >= b) this.time = a + ((this.time - a) % (b - a));
-      } else if (this.time >= 96) {
-        this.time = 96;
+      } else if (this.time >= this.end) {
+        this.time = this.end;
+        this.record("INSPECTION_COMPLETED", "pass");
+        this.record("VEHICLE_EXITED", "pass");
         this.running = false;
       }
       return;
@@ -140,7 +159,7 @@ export class Cycle {
         .map((e) =>
           [
             Number(e.vehicleId.slice(6)),
-            duration,
+            this.end,
             e.metadata.initialTorqueNm,
             e.metadata.initialTorqueNm === 82 ? "yes" : "no",
             e.status,

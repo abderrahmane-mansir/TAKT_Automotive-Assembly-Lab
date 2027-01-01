@@ -1,0 +1,551 @@
+import * as T from "three";
+import {
+  box,
+  group,
+  cyl,
+  steel,
+  ink,
+  dark,
+  alu,
+  gold,
+  strip,
+  green,
+  V,
+  bake,
+  label,
+  mesh,
+  standard,
+  sides,
+  type Part,
+} from "./parts";
+import { worker } from "./worker";
+import { terminal } from "./bodyTools";
+import { ease as e } from "./simulation";
+import { coating } from "./finish";
+import type { Car } from "./vehicle";
+import type { shop } from "./shop";
+
+export function pathX(t: number) {
+  return (
+    13 +
+    7 * e(t, 98, 102) +
+    7 * e(t, 109, 113) +
+    7 * e(t, 141, 144) +
+    7 * e(t, 168, 172) +
+    7 * e(t, 185, 191)
+  );
+}
+export function operation(t: number) {
+  return t < 98
+    ? "Surface cleaning"
+    : t < 102
+      ? "Pretreatment"
+      : t < 107
+        ? "Electrocoat"
+        : t < 109
+          ? "Drainage"
+          : t < 114
+            ? "Curing"
+            : t < 123
+              ? "Primer"
+              : t < 131
+                ? "Base colour"
+                : t < 139
+                  ? "Clearcoat"
+                  : t < 141
+                    ? "Finish inspection"
+                    : t < 146
+                      ? "Door removal"
+                      : t < 152
+                        ? "Trim and glazing"
+                        : t < 156
+                          ? "Powertrain marriage"
+                          : t < 164
+                            ? "Wheel installation"
+                            : t < 168
+                              ? "Closure fit"
+                              : t < 175
+                                ? "Lighting and diagnostics"
+                                : t < 178
+                                  ? "Brake and alignment"
+                                  : t < 181
+                                    ? "Hinge inspection"
+                                    : t < 185
+                                      ? "Water test"
+                                      : "Dispatch";
+}
+const span = (t: number, a: number, b: number, c: number, d: number) =>
+  e(t, a, b) - e(t, c, d);
+import { walkway } from "./walkway";
+export function production(
+  scene: Part,
+  cell: ReturnType<typeof shop>,
+  ref: Car,
+) {
+  const { body, doors, metal, parts } = cell;
+  cell.update(96);
+  const skid = scene.getObjectByName("Body skid")!;
+  scene.add(body, skid);
+  const hall = group(scene),
+    fixed = group(hall);
+  const paint = coating(hall, body, metal);
+  box(fixed, 0x313b46, 34, -0.09, 0, 36, 0.17, 18);
+  box(fixed, dark, 34, 2.75, -8.95, 36, 5.5, 0.18);
+  for (let x = 16; x <= 52; x += 4) {
+    box(fixed, steel, x, 2.8, -8.75, 0.21, 5.6, 0.21);
+    box(fixed, strip, x + 1.8, 4.3, -8.78, 3.1, 0.14, 0.09);
+    box(fixed, ink, x, 0.001, 0, 0.016, 0.005, 17.8);
+  }
+  for (const s of sides) {
+    box(fixed, gold, 34, 0.006, s * 5.2, 36, 0.01, 0.07);
+    box(fixed, steel, 37.5, 0.28, s * 0.51, 28.7, 0.34, 0.18);
+    box(fixed, ink, 37.5, 0.453, s * 0.51, 28.7, 0.025, 0.19);
+    box(fixed, dark, 20, 1.16, s * 1.75, 5.95, 2.32, 0.13);
+    box(fixed, gold, 20, 2.35, s * 1.75, 6.1, 0.09, 0.19);
+
+    box(fixed, dark, 20 + s * 2.92, 1.15, 0, 0.16, 2.3, 3.5);
+    box(fixed, gold, 20, 2.34, s * 1.66, 5.9, 0.13, 0.08);
+    box(fixed, steel, 20, 5.38, s * 0.75, 17.3, 0.19, 0.17);
+    for (const x of [16.7, 23.3, 30, 38, 44]) {
+      if (x === 30 && s === 1) continue;
+      box(fixed, dark, x, 2.66, s * 2.25, 0.18, 5.33, 0.18);
+      box(fixed, gold, x, 0.58, s * 2.25, 0.22, 1.16, 0.22);
+      box(fixed, strip, x, 3.42, s * 2.15, 0.08, 2.71, 0.07);
+      if (s === 1) box(fixed, steel, x, 5.31, 0, 0.23, 0.22, 4.78);
+    }
+    for (let i = 0; i < 3; i++)
+      box(fixed, strip, 27, 3.85 + i * 0.32, s * 2.65, 5.53, 0.066, 0.066);
+  }
+  const rollers = new T.InstancedMesh(
+    new T.CylinderGeometry(0.061, 0.061, 1.17, 12),
+    standard(steel),
+    95,
+  );
+  const m = new T.Matrix4();
+  for (let i = 0; i < 95; i++)
+    rollers.setMatrixAt(
+      i,
+      m.makeRotationX(Math.PI / 2).setPosition(23.36 + 0.296 * i, 0.37, 0),
+    );
+  hall.add(rollers);
+  for (const [x, name] of [
+    [20, "E-COAT"],
+    [27, "FINISH"],
+    [34, "ASSEMBLY"],
+    [41, "VALIDATION"],
+    [48, "TAKT"],
+  ] as const)
+    label(fixed, name, x, 3, -8.8, 4.4, 1.1);
+  label(fixed, "E-COAT", 20, 1.5, 1.83, 2, 0.54);
+  const water = box(
+    hall,
+    new T.MeshPhysicalMaterial({
+      color: 0x137d88,
+      transparent: true,
+      opacity: 0.81,
+      roughness: 0.18,
+      metalness: 0.35,
+    }),
+    20,
+    2.24,
+    0,
+    5.66,
+    0.05,
+    3.33,
+  );
+  const rings = [0, 1, 2].map(() =>
+    mesh(
+      hall,
+      new T.RingGeometry(0.98, 1, 56),
+      new T.MeshBasicMaterial({
+        color: 0x9ce7df,
+        transparent: true,
+        side: T.DoubleSide,
+      }),
+      20,
+      2.29,
+      0,
+    ),
+  );
+  const hook = group(hall),
+    trolley = group(hall),
+    chains: T.Mesh[] = [];
+  for (const s of sides) {
+    box(trolley, gold, s * 1.31, 5.17, 0, 0.26, 0.24, 2.72);
+    for (const k of sides) {
+      box(hook, gold, s * 1.31, 0.035, k * 0.84, 0.11, 0.105, 0.69);
+      box(hook, gold, s * 1.31, 0.9, k * 1.16, 0.095, 1.84, 0.09);
+      chains.push(cyl(hall, steel, s * 1.31, 0, k * 1.16, 0.029, 1));
+    }
+  }
+  bake(trolley);
+  bake(hook);
+  function jets(x: number, h: number) {
+    const p = group(hall, x);
+    for (const s of sides)
+      for (let j = -2; j <= 2; j++) {
+        const q = mesh(
+          p,
+          new T.ConeGeometry(0.35, 1.03, 10),
+          spray,
+          j * 0.73,
+          h,
+          s * 1.14,
+        );
+        q.rotation.x = s * 0.84;
+      }
+    return p;
+  }
+  const spray = new T.MeshBasicMaterial({
+    color: 0xafdfff,
+    transparent: true,
+    opacity: 0.18,
+    depthWrite: false,
+  });
+  const rinse = jets(13, 1.98),
+    test = jets(41, 2.16);
+  for (const s of sides) {
+    box(fixed, steel, 41, 2.62, s * 1.55, 5.6, 0.14, 0.14);
+    box(fixed, ink, 41, 2.85, s * 1.52, 5.7, 0.28, 0.22);
+    box(fixed, steel, 13, 2.39, s * 1.54, 3.22, 0.09, 0.09);
+    for (const k of sides) {
+      box(fixed, steel, 41 + 2.64 * s, 1.33, k * 1.55, 0.14, 2.66, 0.14);
+      box(fixed, strip, 41 + 2.64 * s, 1.33, k * 1.46, 0.06, 2.45, 0.04);
+    }
+  }
+  const oven = group(hall),
+    scan = group(hall);
+  for (const s of sides) {
+    for (let j = -3; j <= 3; j++)
+      box(oven, 0xff6321, 24 + j * 0.21, 2.9, s * 1.63, 0.08, 3.2, 0.08);
+    box(scan, strip, 0, 1.7, s * 1.38, 0.06, 2.8, 0.07);
+  }
+  box(scan, strip, 0, 3.12, 0, 0.07, 0.07, 2.82);
+  bake(oven);
+  bake(scan);
+  const stock = group(hall),
+    modules: ((t: number) => void)[] = [];
+  function deliver(
+    node: Part,
+    parent: Part,
+    start: number,
+    end: number,
+    x: number,
+    y: number,
+    z: number,
+  ) {
+    const home = node.position.clone(),
+      supply = V(34 + x, 0.63 + y, z).add(home);
+    stock.add(node);
+    node.userData.vehicle = body.name;
+    modules.push((t) => {
+      const target = t >= end ? parent : stock;
+      if (node.parent !== target) target.add(node);
+      if (t >= end) node.position.copy(home);
+      else
+        node.position
+          .copy(supply)
+          .lerp(home, e(t, start, end))
+          .addScaledVector(body.position, e(t, start, end));
+    });
+  }
+  const fr = doors[1].node,
+    doorCart = group(hall),
+    rack = group(hall);
+  for (const s of sides) {
+    box(doorCart, gold, 34.34 + s * 0.41, 0.61, 1.05, 0.09, 1.12, 0.078);
+    box(doorCart, ink, 34.34 + s * 0.41, 0.27, 0.91, 0.13, 0.19, 0.66);
+    cyl(doorCart, steel, 34.34 + s * 0.41, 0.113, 1.1, 0.113, 0.09, "z");
+    box(fixed, steel, 34.34 + s * 0.42, 0.055, 1.79, 0.074, 0.076, 2.14);
+  }
+  box(doorCart, gold, 34.34, 0.79, 0.87, 1.04, 0.075, 0.3);
+  bake(doorCart);
+  const cradle = group(doorCart, 34, 0.63, 0);
+  box(fixed, dark, 34.36, 0.15, 3.67, 4.36, 0.3, 1.7);
+  terminal(hall, 35.44, 3.28, "TRIM");
+  const person = worker(hall, 1),
+    hand = V(),
+    walk = walkway(
+      [
+        [35.97, 3.96],
+        [34.19, 3.96],
+        [34.19, 2.97],
+      ],
+      [
+        [35.09, 3.04, 35.8, 3.53],
+        [32, 0, 36, 2.59],
+        [30, 0, 31, 4],
+      ],
+    );
+  // Slide the two far-side closures clear of the cabin loading aisle.
+  const slide = group(hall, 34, 0.63, 0);
+  for (const sign of sides) {
+    box(slide, gold, sign * 0.81, 0.13, -0.92, 0.13, 0.1, 0.27);
+    box(slide, steel, sign * 0.81, 0.43, -1.01, 0.06, 0.61, 0.07);
+  }
+  box(slide, dark, 0, 0.06, -0.94, 2, 0.12, 0.19);
+  bake(slide);
+  const kits = ref.doors.map((door, i) => {
+    const p = group(stock);
+    for (const n of [
+      door.equipment,
+      door.regulator,
+      door.electric,
+      door.handle,
+      door.latch,
+      door.pane,
+    ])
+      p.add(n.clone());
+    const parent = doors[i].inner.parent!;
+    const pane = p.children[5];
+    const hanger = group(
+      hall,
+      34 + (i < 2 ? 0.33 : -0.58) - (i % 2 ? 0 : 3.21),
+      0,
+      i === 1 ? 2.28 : i % 2 ? 0.84 : -1.28,
+    );
+    box(hanger, gold, 0, 0, 0, 0.46, 0.089, 0.12);
+    for (const s of sides)
+      box(hanger, ink, s * 0.182, 0.12, 0, 0.036, 0.286, 0.045);
+    bake(hanger);
+    const cable = cyl(
+      hall,
+      steel,
+      hanger.position.x,
+      0,
+      hanger.position.z,
+      0.023,
+      1,
+    );
+    return { p, parent, pane, hanger, cable };
+  });
+  const trim = ref.trim.clone();
+  const fascia: T.Object3D[] = [];
+  for (const name of ["BF", "BR"]) {
+    const n = trim.getObjectByName(name)!;
+    n.removeFromParent();
+    fascia.push(n);
+  }
+  deliver(trim, body, 146, 151, 0, 0, -4.1);
+  deliver(ref.mechanical.clone(), body, 152, 155, 0, -1.48, 0);
+  for (const w of ref.wheels)
+    deliver(w.suspension.clone(), body, 152, 155, 0, -1.48, 0);
+  const front = ref.glass.frontGlass.clone(),
+    rear = ref.glass.rearGlass.clone();
+  deliver(front, body, 154, 157, 0, 2.91, 0);
+  deliver(rear, parts.get("TailgateShell")!.children[0], 154, 157, 0, 2.91, 0);
+  const bumpers = new T.MeshPhysicalMaterial({
+    metalness: 0.52,
+    roughness: 0.22,
+  });
+  fascia.forEach((n, i) => {
+    n.traverse((o) => {
+      if (o instanceof T.Mesh && o.material === ref.paint) o.material = bumpers;
+    });
+    deliver(n, body, 154, 157, 0, 2.91, 0);
+  });
+  const tires = ref.wheels.map((w, i) => {
+    const tire = w.tire.clone(),
+      s = w.s,
+      base = group(hall, 34 + w.tire.position.x, 0, 0);
+    deliver(tire, body, i < 2 ? 158 : 160, i < 2 ? 161 : 163, 0, 0, s * 2.54);
+    box(base, dark, 0, 0.37, s * 1.28, 0.36, 0.73, 0.21);
+    box(base, gold, 0, 0.81, s * 1.28, 0.26, 0.48, 0.18);
+    cyl(base, steel, 0, 0.967, s * 1.12, 0.113, 0.36, "z");
+    for (const k of sides)
+      cyl(base, ink, k * 0.123, 0.106, s * 1.26, 0.103, 0.153, "z");
+    bake(base);
+    return { base, s, tire };
+  });
+  const lift = group(hall, 34),
+    trimCart = group(hall, 34);
+  box(lift, ink, 0, 0.72, 0, 3.95, 0.15, 1.41);
+  box(lift, gold, 0, 0.6, 0, 3.7, 0.11, 1.32);
+  box(trimCart, dark, 0, 0.88, 0, 2.65, 0.09, 1.49);
+  for (const s of sides) {
+    box(trimCart, gold, s * 1.08, 0.48, 0, 0.09, 0.78, 1.33);
+    box(rack, steel, 34 + s * 2.45, 2.68, -1.82, 0.105, 5.36, 0.13);
+    box(rack, steel, 34, 5.28, s * 1.76, 5.2, 0.16, 0.18);
+    box(rack, gold, 34 + s * 1.37, 4.89, 0, 0.14, 0.18, 3.7);
+  }
+  bake(rack);
+  const rods: { bar: T.Mesh; h: number }[] = [];
+  const gantry = group(hall, 34);
+  for (const x of [-2.07, -1.56, 0.56, 2.07]) {
+    const h = Math.abs(x) > 2 ? 1.53 : 1.98;
+    rods.push({ bar: box(hall, steel, 34 + x, 0, 0, 0.059, 1, 0.061), h });
+    box(gantry, gold, x, h, 0, 0.11, 0.08, 0.85);
+    for (const s of sides)
+      cyl(gantry, ink, x, h - 0.087, s * 0.35, 0.061, 0.116);
+  }
+  box(fixed, gold, 34, 5.08, 0, 4.55, 0.14, 0.15);
+  bake(gantry);
+  box(fixed, steel, 34, 5.32, 0, 5.22, 0.11, 5.02);
+  for (const s of sides) {
+    box(fixed, steel, 34, 5.29, s * 2.32, 5.2, 0.14, 0.12);
+    box(fixed, dark, 34, 0.041, s * 3.35, 4.28, 0.075, 0.58);
+  }
+  const lights = group(hall),
+    gauge = group(hall),
+    drums: T.Group[] = [];
+  terminal(hall, 42.66, 2.48, "DIAG");
+  for (const s of sides) {
+    box(lights, dark, 43.68, 1.24, s * 0.61, 0.12, 0.77, 0.7);
+    box(lights, strip, 43.609, 1.36, s * 0.61, 0.018, 0.32, 0.47);
+    for (const k of sides) {
+      for (const d of sides) {
+        const drum = group(hall, 41 + 1.325 * s + d * 0.15, 0.505, 0.804 * k);
+        cyl(drum, dark, 0, 0, 0, 0.122, 0.53, "z");
+        box(drum, steel, 0, 0, 0, 0.038, 0.25, 0.54);
+        bake(drum);
+        drums.push(drum);
+      }
+      box(gauge, gold, 41 + 1.325 * s, 0.97, 1.25 * k, 0.35, 0.45, 0.21);
+      box(gauge, green, 41 + 1.325 * s, 0.97, 1.139 * k, 0.24, 0.03, 0.02);
+    }
+  }
+  bake(lights);
+  bake(gauge);
+  bake(fixed);
+  const status = box(hall, green, 42.66, 1.49, 2.69, 0.43, 0.04, 0.03);
+  const lightsOn = mesh(
+    hall,
+    new T.ConeGeometry(0.25, 0.53, 18),
+    new T.MeshBasicMaterial({
+      color: 0xfff2bd,
+      transparent: true,
+      opacity: 0.41,
+    }),
+    43.4,
+    1.38,
+    0.6,
+  );
+  lightsOn.rotation.z = Math.PI / 2;
+  const twin = lightsOn.clone();
+  twin.position.z = -0.6;
+  hall.add(twin);
+  const hd = parts.get("HoodShell")!;
+  let last = -1,
+    previousColor = -1;
+  function update(t: number, color: number) {
+    const before = t <= 96;
+    if (before) slide.position.set(34, 0.63, 0);
+    if (before || last < 96) cell.update(Math.min(96, t));
+    const idle = last >= 0 && last < 94 && t < 94 && previousColor === color;
+    last = t;
+    previousColor = color;
+    if (idle) {
+      skid.position.x = body.position.x;
+      return;
+    }
+    const x = before ? body.position.x : pathX(t);
+    const rise =
+      2.04 * (span(t, 96, 98, 102, 105) + span(t, 106, 109, 111, 113));
+    if (!before) body.position.set(x, 0.63 + rise, 0);
+    skid.position.set(x, rise, 0);
+    hook.position.set(
+      x,
+      0.63 + rise + 2.35 * (1 - span(t, 94, 96, 113, 115)),
+      0,
+    );
+    hook.position.x = t < 96 ? 13 : Math.min(x, 27) - 5.2 * e(t, 115, 118);
+    trolley.position.x = hook.position.x;
+    chains.forEach((n, i) => {
+      const bottom = hook.position.y + 1.78;
+      n.position.x = hook.position.x + (i < 2 ? -1 : 1) * 1.31;
+      n.position.y = (bottom + 5.1) / 2;
+      n.scale.y = 5.1 - bottom;
+    });
+    water.position.y = 2.24 + 0.015 * Math.sin(t * 3);
+    rings.forEach((o, i) => {
+      const u = (t * 0.64 + i / 3) % 1;
+      o.rotation.x = -Math.PI / 2;
+      o.scale.set(1.94 + 0.81 * u, 0.89 + 0.68 * u, 1);
+      o.material.opacity = (1 - u) * 0.52;
+      o.visible = t > 102 && t < 110;
+    });
+    rinse.visible = t >= 96 && t < 98;
+    test.visible = t >= 181 && t < 184;
+    spray.opacity = 0.19 + 0.061 * Math.sin(t * 24);
+    scan.position.x = 24.6 + 4.8 * e(t, 139, 141);
+    scan.position.y = 2.31 * (1 - span(t, 138, 139, 141, 142));
+    paint.update(t, color);
+    bumpers.color.set(color);
+    const transfer = span(t, 144, 146, 164, 167);
+    doorCart.position.z = transfer * 1.44;
+    if (!before) {
+      const holder = transfer > 0 ? cradle : body;
+      if (fr.parent !== holder) holder.add(fr);
+      fr.position.set(0, 0, 0);
+      const offset = span(t, 144, 146, 164, 167);
+      slide.position.x = 34 - 3.21 * span(t, 144.55, 146, 164, 166.4);
+      slide.position.z = -0.44 * span(t, 144, 144.55, 166.4, 167);
+      for (const i of [0, 2]) {
+        const n = doors[i].node,
+          target = offset ? slide : body;
+        if (n.parent !== target) target.add(n);
+        n.position.set(0, 0, 0);
+        n.userData.state = offset ? "ON TRIM CARRIER" : "ATTACHED";
+      }
+      fr.userData.state = transfer ? "ON TRIM CARRIER" : "ATTACHED";
+      doors[1].pivot.rotation.y = 0.69 * span(t, 178, 179, 179.4, 180.3);
+      hd.rotation.z = 0.77 * span(t, 178, 179, 180, 181);
+      body.userData.stage = operation(t);
+    }
+    kits.forEach(({ p, parent, pane, hanger, cable }, i) => {
+      const height = 2.04 + 2.64 * (1 - span(t, 147, 149, 149.1, 150.6));
+      hanger.position.y = height;
+      cable.position.y = (height + 5.32) / 2;
+      cable.scale.y = 5.32 - height;
+      const u = e(t, 147, 149);
+      if (t >= 149) {
+        if (p.parent !== parent) parent.add(p);
+        p.position.set(0, 0, 0);
+      } else {
+        if (p.parent !== stock) stock.add(p);
+        p.position.set(
+          i % 2 ? 34 : 30.79,
+          0.63 + 2.64 * (1 - u),
+          i === 1 ? 1.44 : i % 2 ? 0 : -0.44,
+        );
+      }
+      pane.position.y = i === 1 ? -0.25 * span(t, 149, 150, 150.3, 151.4) : 0;
+    });
+    modules.forEach((move) => move(t));
+    gantry.position.y = 2.91 * (1 - span(t, 154, 157, 158, 159));
+    for (const { bar, h } of rods) {
+      bar.position.y = (5.08 + h + gantry.position.y) / 2;
+      bar.scale.y = 5.08 - h - gantry.position.y;
+    }
+    trimCart.position.z = -4.1 * (1 - span(t, 146, 151, 151.1, 152));
+    lift.position.y = -1.48 * (1 - span(t, 152, 155, 156, 157));
+    const progress = span(t, 144, 147, 151, 154),
+      pt = walk(progress),
+      reach = span(t, 147, 148, 150, 151);
+    person.pose(
+      t,
+      reach ? "Inspect" : progress ? "Walk" : "Wait",
+      pt.x,
+      pt.z,
+      35.97 - pt.x + 3.96 - pt.z,
+      Math.abs(Math.sin(Math.PI * progress * 2)),
+      1.5 * (e(progress, 0, 0.1) - e(progress, 0.42, 0.56)),
+      0.35 * reach,
+      reach,
+      hand.set(34.4, 1.46, 2.46),
+    );
+    tires.forEach(({ base, s, tire }, i) => {
+      base.position.z =
+        s *
+        2.54 *
+        (1 - span(t, i < 2 ? 158 : 160, i < 2 ? 161 : 163, 163, 164));
+      tire.rotation.z = -12 * e(t, 175, 178) - 21 * e(t, 185, 191);
+    });
+    drums.forEach((d) => (d.rotation.z = 24 * e(t, 175, 178)));
+    status.visible = t >= 172 && t <= 185 && Math.sin(10 * t) > 0.1;
+    lights.position.y = 2.45 * (1 - span(t, 172, 173, 174.5, 175));
+    lightsOn.visible = twin.visible = t >= 173 && t < 174.5;
+    gauge.position.y = -1.36 * (1 - span(t, 175, 176, 177, 178));
+  }
+  return { update, hall, paint, person, tires };
+}

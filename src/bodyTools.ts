@@ -159,6 +159,7 @@ export function infrastructure(scene: Part) {
   ] as const)
     terminal(fixed, x, z, id);
   bake(fixed);
+  skid.name="Body skid";
   return (t: number) => {
     skid.position.x = bodyX(t);
     const state = positionsAt(t);

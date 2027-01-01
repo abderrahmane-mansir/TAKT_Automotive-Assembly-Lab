@@ -1,3 +1,4 @@
+import { operation } from "./production";
 import { intervals, stageAt } from "./structurePlan";
 import { windows } from "./flow";
 import { Cycle } from "./simulation";
@@ -31,6 +32,10 @@ export function interfaceFor(c: Cycle, d: Director, canvas: HTMLCanvasElement) {
     paint = $<HTMLSelectElement>("#paint"),
     quality = $<HTMLSelectElement>("#quality");
   const structural = c.structural;
+  range.max = String(c.end);
+  range.parentElement!.querySelectorAll("time")[1].textContent = structural
+    ? "03:12"
+    : "01:36";
   const selector = $<HTMLSelectElement>("#department");
   selector.value = structural ? "body" : "assembly";
   selector.onchange = () => {
@@ -41,16 +46,19 @@ export function interfaceFor(c: Cycle, d: Director, canvas: HTMLCanvasElement) {
   const views = $<HTMLSelectElement>("#views");
   views.parentElement!.hidden = !structural;
   if (structural) {
-    paint.parentElement!.hidden = true;
-    for (const key of ["csv", "fault"]) $("#" + key).hidden = true;
     $("#follow").textContent = "Follow body (V)";
     $("#explore").title = "Equipped reference vehicle (E)";
     views.onchange = () => {
       const n = +views.value;
-      d.focus([0, 1, 1, 2, 2, 3, 3, 3, 4, 4, 4][n]);
+      d.focus([0, 1, 1, 2, 2, 3, 3, 3, 4, 4, 4, 4, 4, 4, 4, 4, 4][n]);
       d.preset = n === 10 ? 11 : n;
       c.loop = 0;
-      c.seek([59, 3, 7, 30, 43, 54, 57, 62, 75, 92, 23][n]);
+      c.seek(
+        [
+          59, 3, 7, 30, 43, 54, 57, 62, 75, 92, 23, 103, 127, 148, 160, 174,
+          192,
+        ][n],
+      );
       views.value = "";
       tools.hidden = true;
     };
@@ -63,6 +71,7 @@ export function interfaceFor(c: Cycle, d: Director, canvas: HTMLCanvasElement) {
     b.innerHTML = (i ? "<span>0" + i + "</span>" : "") + name;
     b.onclick = () => {
       c.loop = 0;
+      if (structural && c.time > 96 && i) c.seek(intervals[i][0]);
       d.focus(i);
     };
     $("nav").append(b);
@@ -121,7 +130,7 @@ export function interfaceFor(c: Cycle, d: Director, canvas: HTMLCanvasElement) {
   $("#prev").onclick = () => nav[(d.station + 4) % 5].click();
   $("#next").onclick = () => nav[(d.station + 1) % 5].click();
   $("#play").onclick = () => {
-    if (structural && c.time >= 96) c.time = 0;
+    if (structural && c.time >= c.end) c.time = 0;
     if (c.phase !== "held") c.running = !c.running;
   };
   $("#speed").onclick = () => {
@@ -131,6 +140,10 @@ export function interfaceFor(c: Cycle, d: Director, canvas: HTMLCanvasElement) {
   range.oninput = () => {
     c.loop = 0;
     c.seek(+range.value);
+    if (structural && d.mode !== "Orbit") {
+      d.preset = 0;
+      d.mode = "Tour";
+    }
   };
   $("#fault").onclick = () => {
     c.inject();
@@ -144,7 +157,7 @@ export function interfaceFor(c: Cycle, d: Director, canvas: HTMLCanvasElement) {
     a.href = "data:text/csv;charset=utf-8," + encodeURIComponent(c.csv());
     a.click();
   };
-  quality.value = localStorage.getItem("quality") || "medium";
+  quality.value = localStorage.getItem("quality") === "high" ? "high" : "low";
   quality.title = "Reloads the scene and clears session data";
   quality.onchange = () => {
     localStorage.setItem("quality", quality.value);
@@ -188,16 +201,23 @@ export function interfaceFor(c: Cycle, d: Director, canvas: HTMLCanvasElement) {
       d.focus(+key);
     }
   });
+  let shownTime = -1,
+    shownSecond = -1,
+    shownStation = -1;
   let last = "",
     station = -1;
   return {
     color: () => colors[paint.value as keyof typeof colors],
     update() {
-      range.value = String(c.time);
-      range.style.setProperty("--t", (c.time / 96) * 100 + "%");
-      $("time").textContent =
-        (c.time < 60 ? "00:" : "01:") +
-        String(Math.floor(c.time % 60)).padStart(2, "0");
+      if (shownTime !== c.time) {
+        shownTime = c.time;
+        range.value = String(c.time);
+        range.style.setProperty("--t", (c.time / c.end) * 100 + "%");
+        $("time").textContent =
+          String(Math.floor(c.time / 60)).padStart(2, "0") +
+          ":" +
+          String(Math.floor(c.time % 60)).padStart(2, "0");
+      }
       if (station !== d.station) {
         station = d.station;
         nav.forEach((b, i) => {
@@ -226,7 +246,12 @@ export function interfaceFor(c: Cycle, d: Director, canvas: HTMLCanvasElement) {
             duration: 230,
           });
       }
-      if (structural) {
+      if (
+        structural &&
+        (shownSecond !== Math.floor(c.time) || shownStation !== station)
+      ) {
+        shownSecond = Math.floor(c.time);
+        shownStation = station;
         $("h1").textContent = [
           "Body in white",
           "Stamping",
@@ -234,9 +259,10 @@ export function interfaceFor(c: Cycle, d: Director, canvas: HTMLCanvasElement) {
           "Roof joining",
           "Closure fit",
         ][station];
-        $("#note").textContent = stageAt(c.time).replaceAll("_", " ");
-        $("#count").textContent =
-          "Separate studies. Pretreatment and paint pending.";
+        if (c.time > 96) $("h1").textContent = operation(c.time);
+        $("#note").textContent =
+          c.time > 96 ? "TAKT-V00001" : stageAt(c.time).replaceAll("_", " ");
+        $("#count").textContent = "Full production cycle";
       }
       const state = [c.phase, c.running, c.unit, c.loop, d.mode].join();
       if (last === state) return;

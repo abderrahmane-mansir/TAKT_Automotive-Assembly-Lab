@@ -25,8 +25,9 @@ export function studio() {
   env.dispose();
   pmrem.dispose();
   const sun = place(scene, new T.DirectionalLight(0xfff4e1, 2.15), 5, 14, 8);
+  scene.add(sun.target);
   sun.castShadow = true;
-  sun.shadow.mapSize.setScalar(quality === 2 ? 4096 : 2048);
+  sun.shadow.mapSize.setScalar(quality === 2 ? 2048 : 1024);
   Object.assign(sun.shadow.camera, {
     left: -15,
     right: 15,
@@ -89,5 +90,5 @@ export function studio() {
     sun.shadow.dispose();
     renderer.dispose();
   }
-  return { scene, camera, renderer, dispose };
+  return { scene, camera, renderer, dispose, sun };
 }

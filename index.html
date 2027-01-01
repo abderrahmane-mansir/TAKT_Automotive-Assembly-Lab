@@ -25,9 +25,9 @@
             /></svg
           ><b>TAKT</b>
         </div>
-        <small>Automotive assembly<br />Simulation / 0.3.2A</small>
+        <small>Automotive assembly<br />Simulation / 0.3</small>
         <select id="department" aria-label="Manufacturing department">
-          <option value="body">Body in white</option>
+          <option value="body">Full line</option>
           <option value="assembly">Assembly</option></select
         ><button id="explore" title="Component explorer (E)">Components</button>
         <div id="stats" role="status"></div>
@@ -40,6 +40,9 @@
         ></button>
         <button id="full" title="Fullscreen (F)"></button>
       </header>
+      <button id="show" title="Play 38-second showcase (S)">
+        &#9654; Showcase
+      </button>
       <section>
         <small id="tag"></small>
         <h1></h1>
@@ -81,13 +84,19 @@
             <option value="8">Door shells</option>
             <option value="9">Bare body</option>
             <option value="10">Door hemming</option>
+            <option value="11">Immersion</option>
+            <option value="12">Painting</option>
+            <option value="13">Door trim</option>
+            <option value="14">Wheels</option>
+            <option value="15">Tests</option>
+            <option value="16">Dispatch</option>
           </select></label
         >
         <label
           >Quality<select id="quality">
-            <option value="low">Low</option>
-            <option value="medium">Medium</option>
-            <option value="high">High</option>
+            <option value="low">Performance</option>
+
+            <option value="high">Presentation</option>
           </select></label
         >
         <label
@@ -115,6 +124,12 @@
         <button id="repair">Rework &amp; retest</button>
       </aside>
     </main>
+    <div id="film" hidden>
+      <b>TAKT</b>
+      <div>
+        Automotive Assembly Intelligence<br /><span>Abderrahmane MANSIR</span>
+      </div>
+    </div>
     <pre hidden></pre>
     <script type="module" src="/src/main.ts"></script>
   </body>

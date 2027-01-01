@@ -1,6 +1,10 @@
 ﻿# TAKT · Automotive Assembly Intelligence
 
-**V0.3.2A | Structural manufacturing and body-in-white**
+**V0.3 | Automotive Assembly Intelligence**
+
+Press **S** or click **Showcase** for the 38-second cut. Click or press Escape to return. The default line runs for 3:12, continuing through immersion, robotic finishing, fit, tests and dispatch. The separate Assembly option retains the earlier training route. Performance uses adaptive resolution. Presentation enables antialiasing and shadows.
+
+For deterministic 1080p30 capture run the production preview on port 4173 and run `npm run record` with Playwright Chromium and FFmpeg available. Set FFMPEG to the encoder path if needed. The script writes TAKT-showcase.webm in the project root.
 
 An independent interactive automotive manufacturing study by Abderrahmane MANSIR. The warehouse, compact combustion vehicle and production data are illustrative. No automaker affiliation, proprietary plant layout, industrial validation or AI predictions are implied.
 
@@ -26,9 +30,9 @@ Serve the contents of `dist/` on any static HTTP host, including the Three.js li
 
 ## Build the body
 
-The default department runs a 96-second structural demonstration. Press **V** to follow the body or use the camera menu to pause on a specific operation. Press **Space** to resume. Try the roof pickup at 54 s, weld at 62 s and initial door fit at 78 s. Press **0** for the overview. Use **1-4** then **L** to replay pressing, framing, roofing or closure fit and inspection. The final state awaits pretreatment. Restart to reset material stocks.
+The first 96 seconds cover body construction. Press **V** to follow the body or use the camera menu to pause on a specific operation. Press **Space** to resume. Try the roof pickup at 54 s, weld at 62 s and initial door fit at 78 s. Press **0** for the overview. Use **1-4** then **L** to replay pressing, framing, roofing or closure fit and inspection. The same carrier continues into treatment. Restart to reset material stocks.
 
-**E** opens an equipped reference vehicle in isolation. Leaving it restores the bare body. The department selector reloads the page and starts a separate study. The connection between these studies remains future work.
+**E** opens an equipped reference vehicle in isolation. Leaving it restores the bare body. The department selector reloads the page and starts a separate study. The default line has its own integrated assembly stations.
 
 [Review and recordings](docs/V0.3.2A_REVIEW.md) | [Body sequence](docs/BODY_IN_WHITE.md) | [Joining](docs/WELDING_SYSTEM.md)
 
@@ -82,6 +86,6 @@ The tools menu includes paint finish, quality, synthetic fault injection and CSV
 
 ## Scope
 
-Only the downstream demonstration starts with a pre-equipped vehicle. Its welding robots stay parked. The legacy finish pass remains a colour approximation. Pretreatment, spatial coating and intermediate assembly are pending.
+The separate training route starts pre-equipped. The integrated route compresses handling, coating and inspection into representative operations. Earlier review documents describe historical snapshots.
 
 [Owner review](docs/V0.3.1.1_REVIEW.md) · [Master checklist](docs/V0.3_MASTER_PLAN.md) · [Architecture](docs/ARCHITECTURE.md) · [Process](docs/MANUFACTURING.md) · [Assumptions](docs/ASSUMPTIONS.md) · [Performance](docs/PERFORMANCE.md) · [Known issues](docs/KNOWN_ISSUES.md) · [Credits](ASSET_CREDITS.md)

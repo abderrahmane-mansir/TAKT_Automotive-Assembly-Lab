@@ -1,3 +1,5 @@
+import { production } from "./production";
+import { compose, cutAt, liveView } from "./film";
 import { shop } from "./shop";
 import { vehicle } from "./vehicle";
 import { warehouse } from "./factory";
@@ -22,7 +24,7 @@ async function boot() {
       "WebGL 2 is unavailable. Enable hardware acceleration and reopen in a WebGL 2 browser.",
     );
   await stage(1, "Loading materials…");
-  const { scene, renderer, camera, dispose } = studio();
+  const { scene, renderer, camera, dispose, sun } = studio();
   const params = new URLSearchParams(location.search);
   const dev = import.meta.env.DEV;
   const cycle = new Cycle(),
@@ -32,7 +34,8 @@ async function boot() {
   cycle.structural = director.structural = structural;
   const plant = group(scene),
     hall = warehouse(plant, undefined, structural);
-  const cell = structural ? shop(plant, dev && params.has("debug")) : null;
+  const structure = group(plant);
+  const cell = structural ? shop(structure, dev && params.has("debug")) : null;
   const run = cell
     ? (c: Cycle) => cell.update(c.time)
     : machinery(plant, dev && params.has("debug"));
@@ -47,6 +50,7 @@ async function boot() {
     cars.terminal.root.name = "TAKT-V00001";
     cars.terminal.paint.color.set(0x16487c);
   }
+  const line = cell ? production(plant, cell, cars.terminal) : null;
   const fine: import("three").Object3D[] = [];
   plant.traverse((o) => {
     if (o.userData.fine) fine.push(o);
@@ -76,16 +80,23 @@ async function boot() {
   }
   const monitor = $("body > pre");
   monitor.hidden = !(dev && params.has("perf"));
-  let ratio = Math.min(devicePixelRatio, [0.8, 1.25, 1.75][quality]),
+  const record = structural && params.has("record"),
+    film = $("#film");
+  let reel = -1;
+  const cap = record ? 1 : Math.min(devicePixelRatio, quality === 2 ? 2 : 1.25);
+  let ratio = cap,
     last = 0,
     frames = 0,
     start = 0,
     dirty = true;
   function resize() {
-    camera.aspect = innerWidth / innerHeight;
+    const w = record ? 1920 : innerWidth,
+      h = record ? 1080 : innerHeight;
+    camera.aspect = w / h;
     camera.updateProjectionMatrix();
-    renderer.setPixelRatio(ratio);
-    renderer.setSize(innerWidth, innerHeight);
+    renderer.setDrawingBufferSize(w, h, ratio);
+    renderer.domElement.style.width = "100vw";
+    renderer.domElement.style.height = "100vh";
     dirty = true;
   }
   resize();
@@ -94,25 +105,105 @@ async function boot() {
   for (const event of ["click", "input", "keydown", "pointerdown"])
     window.addEventListener(event, () => (dirty = true));
   let raf = 0;
-  function draw(now: number) {
-    if (document.hidden) return;
-    raf = requestAnimationFrame(draw);
-    if (!cycle.running) start = frames = 0;
-    const dt = last ? Math.min(0.25, (now - last) / 1000) : 0;
+
+  const main = $("main");
+  function show(active: boolean) {
+    if (!line) {
+      if (active) location.assign("?showcase");
+      return;
+    }
+    if (bench.active || cycle.locked) return;
+    reel = active ? 0 : -1;
+    film.hidden = !active;
+    main.hidden = active;
+    director.controls.enabled = !active;
+    cycle.loop = 0;
+    cycle.running = false;
+    dirty = true;
+    if (active) director.mode = "Tour";
+    else director.mode = "Follow";
+    $("#tools").hidden = true;
+  }
+  $("#show").onclick = () => show(true);
+  window.addEventListener(
+    "keydown",
+    (ev) => {
+      if (ev.key.toLowerCase() === "s" && !ev.ctrlKey && !ev.metaKey) {
+        ev.preventDefault();
+        show(reel < 0);
+        return;
+      }
+      if (reel >= 0) {
+        ev.stopImmediatePropagation();
+        if (ev.key === "Escape") show(false);
+      }
+    },
+    true,
+  );
+  film.onclick = () => show(false);
+  if (params.has("showcase") || record) show(true);
+  function draw(now: number, fixed?: number) {
+    if (document.hidden && !record) return;
+    if (!record) raf = requestAnimationFrame(draw);
+    if (!cycle.running && reel < 0) start = frames = 0;
+    const dt = last ? Math.max(0, Math.min(0.25, (now - last) / 1000)) : 0;
     last = now;
-    if (!dirty && !cycle.running && !bench.moving) return;
+    if (
+      !dirty &&
+      !cycle.running &&
+      !bench.moving &&
+      (reel < 0 || reel >= 38) &&
+      fixed === undefined
+    )
+      return;
     dirty = false;
     if (bench.active) bench.update(dt);
     else {
-      cycle.advance(dt);
-      cars.update(cycle, ui.color());
-      run(cycle);
-      director.frame(cycle.time);
-      ui.update();
+      if (reel >= 0) {
+        reel = fixed ?? Math.min(38, reel + dt);
+        const cut = cutAt(reel);
+        director.station = cut.view === 0 ? 0 : 4;
+        cycle.time = cut.time;
+        film.classList.toggle("credits", reel >= 35);
+        compose(director, cycle.time, cut.view, cut.u);
+      } else {
+        cycle.advance(dt);
+        if (
+          line &&
+          cycle.time > 96 &&
+          director.mode !== "Orbit" &&
+          (director.mode !== "Focus" || director.station !== 0)
+        ) {
+          director.station = 4;
+          compose(
+            director,
+            cycle.time,
+            director.mode === "Follow" ? 10 : liveView(cycle.time),
+            0,
+          );
+        } else director.frame(cycle.time);
+        ui.update();
+      }
+      if (line) {
+        line.update(cycle.time, ui.color());
+        structure.visible = director.target.x < 25 || director.mode === "Orbit";
 
-      for (const part of fine)
-        part.visible =
-          camera.position.distanceToSquared(director.controls.target) < 324;
+        line.hall.visible =
+          director.target.x > 5 ||
+          director.mode === "Orbit" ||
+          director.station === 0;
+        hall.root.visible = structure.visible;
+      } else {
+        cars.update(cycle, ui.color());
+        run(cycle);
+      }
+      sun.position.x = 5 + director.controls.target.x;
+      sun.target.position.x = director.controls.target.x;
+
+      const detail =
+        camera.position.distanceToSquared(director.controls.target) <
+        (quality === 2 ? 484 : 196);
+      for (const part of fine) part.visible = detail;
       hall.update(
         camera,
         roof && director.station === 0 && director.mode !== "Tour",
@@ -140,8 +231,13 @@ async function boot() {
           memory.geometries + " geometries  " + memory.textures + " textures",
           ["low", "medium", "high"][quality] + "  DPR " + ratio.toFixed(2),
         ].join("\n");
-      if (cycle.running && ms > 42 && ratio > 0.7) {
-        ratio = Math.max(0.7, ratio - 0.15);
+      if (
+        !record &&
+        quality !== 2 &&
+        (cycle.running || reel >= 0) &&
+        ((ms > 42 && ratio > 0.67) || (ms < 22 && ratio < cap))
+      ) {
+        ratio = Math.min(cap, Math.max(0.67, ratio + (ms > 42 ? -0.14 : 0.07)));
         resize();
       }
       start = now;
@@ -152,7 +248,7 @@ async function boot() {
     cancelAnimationFrame(raf);
     last = start = frames = 0;
     dirty = true;
-    if (!document.hidden) raf = requestAnimationFrame(draw);
+    if (!record && !document.hidden) raf = requestAnimationFrame(draw);
   };
   window.addEventListener("pagehide", (e) => {
     if (!e.persisted) {
@@ -174,7 +270,15 @@ async function boot() {
         hall,
         cars,
         cell,
+        line,
         refresh: () => (dirty = true),
+      },
+    });
+  if (record)
+    Object.assign(window, {
+      renderFrame: (i: number) => {
+        draw(performance.now(), i / 30);
+        return cycle.time;
       },
     });
   draw(performance.now());

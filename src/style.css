@@ -663,3 +663,50 @@ pre {
     display: none;
   }
 }
+
+#show {
+  position: absolute;
+  top: calc(5% + 54px);
+  right: var(--edge);
+  background: #10151ae6;
+  border: 1px solid #ffb80070;
+  color: var(--gold);
+  font-size: 12px;
+}
+#film {
+  position: fixed;
+  inset: 0;
+  padding: 4vh 4vw;
+  cursor: pointer;
+  background: linear-gradient(transparent 69%, #03070d77);
+  text-shadow: 0 2px 14px black;
+}
+#film b {
+  color: var(--gold);
+  font-size: clamp(20px, 2vw, 44px);
+}
+#film div {
+  opacity: 0;
+  font-size: clamp(16px, 2vw, 42px);
+  line-height: 1.6;
+}
+#film span {
+  font: 0.64em monospace;
+  letter-spacing: 0.13em;
+  color: #cdd6e1;
+}
+#film.credits {
+  padding-top: 67vh;
+  background: linear-gradient(transparent 40%, #05090feb);
+}
+#film.credits b {
+  font-size: clamp(32px, 5vw, 100px);
+}
+#film.credits div {
+  opacity: 1;
+}
+@media (max-height: 220px) {
+  #show {
+    display: none;
+  }
+}

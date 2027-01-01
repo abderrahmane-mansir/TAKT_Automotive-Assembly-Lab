@@ -2,7 +2,9 @@
 import { RoundedBoxGeometry } from "three/addons/geometries/RoundedBoxGeometry.js";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 export const quality = ["low", "medium", "high"].indexOf(
-  localStorage.getItem("quality") || "medium",
+  new URLSearchParams(location.search).has("record")
+    ? "high"
+    : localStorage.getItem("quality") || "low",
 );
 export const sides = [-1, 1],
   gold = 0xffb800,
