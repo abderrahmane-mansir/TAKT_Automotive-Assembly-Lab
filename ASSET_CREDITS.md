@@ -1,4 +1,8 @@
-﻿# Asset credits
+## V0.3.1.1
+
+Workers, hand tools, hoists, stock carts, terminal and transit gates are original procedural Three.js geometry. The five owner-supplied automotive images informed the visual layout and handling poses. No source image, stock artwork or downloaded character is embedded. Review WebM files contain silent browser renders encoded using the locally installed Playwright FFmpeg tool. No encoder binary is bundled.
+
+# Asset credits
 
 All vehicle surfaces, equipment, tools, studio floor, signage, SVG controls and effects were authored procedurally for TAKT. The application uses browser system fonts. There are no downloaded models, image textures, HDR files, industrial CAD files, audio recordings or brand marks.
 
@@ -12,3 +16,7 @@ All vehicle surfaces, equipment, tools, studio floor, signage, SVG controls and 
 - **Attribution** — Retain the copyright and MIT permission notice. The notice is in [THREE-LICENSE.txt](THREE-LICENSE.txt) and copied from `public/THREE-LICENSE.txt` into each build.
 
 Development dependencies are pinned in the npm lockfile. They supply build, formatting and test tooling.
+
+## V0.3.1
+
+The warehouse geometry, trusses, utilities, conveyors, fixtures, modular body panels, engine, seats, tire tread, brake parts and service stands were created for this repository in TypeScript. No third-party artwork, CAD, reference images or commercial assets were imported. The screenshots in docs/shots are local Playwright captures of this application. Three.js r187 remains the only runtime package, under the MIT license documented above.

@@ -25,7 +25,11 @@
             /></svg
           ><b>TAKT</b>
         </div>
-        <small>Automotive assembly<br />Simulation / 0.2</small>
+        <small>Automotive assembly<br />Simulation / 0.3.2A</small>
+        <select id="department" aria-label="Manufacturing department">
+          <option value="body">Body in white</option>
+          <option value="assembly">Assembly</option></select
+        ><button id="explore" title="Component explorer (E)">Components</button>
         <div id="stats" role="status"></div>
         <small id="mode"></small>
         <button
@@ -51,9 +55,9 @@
             aria-label="Simulation time in seconds"
             type="range"
             min="0"
-            max="35"
+            max="96"
             step=".01"
-          /><time>00:35</time>
+          /><time>01:36</time>
           <button id="speed" title="Playback speed">1×</button
           ><button id="tour" title="Cinematic tour (C)"></button>
         </div>
@@ -62,7 +66,23 @@
         Designed &amp; engineered by<strong>Abderrahmane MANSIR</strong>
       </address>
       <aside id="tools" hidden>
-        <small>Simulation tools</small>
+        <small>Simulation tools</small
+        ><label
+          >Body view<select id="views">
+            <option value="">Choose view</option>
+            <option value="0">Overview</option>
+            <option value="1">Press</option>
+            <option value="2">Panel logistics</option>
+            <option value="3">Floor pan</option>
+            <option value="4">Side framing</option>
+            <option value="5">Roof pickup</option>
+            <option value="6">Roof placement</option>
+            <option value="7">Spot welding</option>
+            <option value="8">Door shells</option>
+            <option value="9">Bare body</option>
+            <option value="10">Door hemming</option>
+          </select></label
+        >
         <label
           >Quality<select id="quality">
             <option value="low">Low</option>
@@ -77,7 +97,10 @@
             <option>Pearl</option>
           </select></label
         >
-        <button id="reset">Reset camera <kbd>R</kbd></button
+        <button id="follow">Follow vehicle <kbd>V</kbd></button
+        ><button id="loop">Replay station <kbd>L</kbd></button>
+        <button id="roof">Show roof</button
+        ><button id="reset">Reset camera <kbd>R</kbd></button
         ><button id="hide">Hide interface <kbd>H</kbd></button>
         <button id="fault">Inject defect</button
         ><button id="csv">Export synthetic CSV</button>

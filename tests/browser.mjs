@@ -5,11 +5,12 @@ const b = await chromium.launch({ args: ["--enable-unsafe-swiftshader"] });
 const errors = [];
 try {
   const p = await b.newPage({ reducedMotion: "reduce" });
+  p.setDefaultTimeout(120000);
   p.on("pageerror", (e) => errors.push(e.message));
   p.on("console", (m) => {
     if (m.type() === "error") errors.push(m.text().slice(0, 200));
   });
-  await p.goto("http://localhost:5173/");
+  await p.goto("http://localhost:5173/?department=assembly");
   await p.waitForSelector("[data-ready]", { timeout: 90000 });
   for (const [width, height] of [
     [1920, 1080],
@@ -46,7 +47,7 @@ try {
     assert.deepEqual(invalid, []);
     if (width === 1366 || width === 360)
       await p.screenshot({
-        path: "docs/shots/layout-" + width + ".jpg",
+        path: "docs/shots/0311-layout-" + width + ".jpg",
         quality: 90,
       });
   }

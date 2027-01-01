@@ -1,4 +1,9 @@
-﻿import { studio } from "./studio";
+import { shop } from "./shop";
+import { vehicle } from "./vehicle";
+import { warehouse } from "./factory";
+import { group } from "./parts";
+import { explorer } from "./explorer";
+import { studio } from "./studio";
 import { machinery, carriers } from "./line";
 import { Cycle } from "./simulation";
 import { quality } from "./parts";
@@ -23,18 +28,53 @@ async function boot() {
   const cycle = new Cycle(),
     director = new Director(camera, renderer.domElement);
   await stage(2, "Assembling machinery…");
-  const run = machinery(scene, dev && params.has("debug"));
+  const structural = params.get("department") !== "assembly";
+  cycle.structural = director.structural = structural;
+  const plant = group(scene),
+    hall = warehouse(plant, undefined, structural);
+  const cell = structural ? shop(plant, dev && params.has("debug")) : null;
+  const run = cell
+    ? (c: Cycle) => cell.update(c.time)
+    : machinery(plant, dev && params.has("debug"));
+  if (structural) director.mode = "Tour";
   await stage(3, "Preparing vehicle…");
-  const cars = carriers(scene);
+  const reference = group(plant);
+  reference.visible = false;
+  const cars = structural
+    ? { terminal: vehicle(reference), update: () => {} }
+    : carriers(plant, dev && params.has("debug"));
+  if (structural) {
+    cars.terminal.root.name = "TAKT-V00001";
+    cars.terminal.paint.color.set(0x16487c);
+  }
+  const fine: import("three").Object3D[] = [];
+  plant.traverse((o) => {
+    if (o.userData.fine) fine.push(o);
+  });
   renderer.localClippingEnabled = true;
 
   await stage(4, "Initializing simulation…");
   const ui = interfaceFor(cycle, director, renderer.domElement);
+  const bench = explorer(
+    scene,
+    plant,
+    cars.terminal,
+    cycle,
+    director,
+    renderer.domElement,
+  );
+  let roof = false;
+  $("#roof").onclick = () => {
+    roof = !roof;
+    $("#roof").textContent = roof ? "Cut away roof" : "Show roof";
+    director.focus(0);
+    $("#tools").hidden = true;
+  };
   if (matchMedia("(prefers-reduced-motion: reduce)").matches) {
-    cycle.seek(11);
+    cycle.seek(structural ? 59 : 62);
     director.focus(innerWidth < 650 ? 1 : 0);
   }
-  const monitor = $("pre");
+  const monitor = $("body > pre");
   monitor.hidden = !(dev && params.has("perf"));
   let ratio = Math.min(devicePixelRatio, [0.8, 1.25, 1.75][quality]),
     last = 0,
@@ -60,13 +100,33 @@ async function boot() {
     if (!cycle.running) start = frames = 0;
     const dt = last ? Math.min(0.25, (now - last) / 1000) : 0;
     last = now;
-    if (!dirty && !cycle.running) return;
+    if (!dirty && !cycle.running && !bench.moving) return;
     dirty = false;
-    cycle.advance(dt);
-    cars(cycle.time, ui.color());
-    run(cycle);
-    director.frame(cycle.time);
-    ui.update();
+    if (bench.active) bench.update(dt);
+    else {
+      cycle.advance(dt);
+      cars.update(cycle, ui.color());
+      run(cycle);
+      director.frame(cycle.time);
+      ui.update();
+
+      for (const part of fine)
+        part.visible =
+          camera.position.distanceToSquared(director.controls.target) < 324;
+      hall.update(
+        camera,
+        roof && director.station === 0 && director.mode !== "Tour",
+      );
+    }
+    // Maintain depth precision over the thin floor markings in distant views.
+    const near = Math.max(
+      0.045,
+      camera.position.distanceTo(director.controls.target) * 0.028,
+    );
+    if (camera.near !== near) {
+      camera.near = near;
+      camera.updateProjectionMatrix();
+    }
     renderer.render(scene, camera);
     if (!start) start = now;
     frames++;
@@ -97,6 +157,7 @@ async function boot() {
   window.addEventListener("pagehide", (e) => {
     if (!e.persisted) {
       cancelAnimationFrame(raf);
+      bench.dispose();
       director.controls.dispose();
       dispose();
     }
@@ -109,6 +170,10 @@ async function boot() {
         renderer,
         scene,
         run,
+        bench,
+        hall,
+        cars,
+        cell,
         refresh: () => (dirty = true),
       },
     });

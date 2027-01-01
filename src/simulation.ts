@@ -1,4 +1,6 @@
-﻿export const duration = 35;
+import { intervals } from "./structurePlan.ts";
+import { guard, windows } from "./flow.ts";
+export const duration = 96;
 export const bay = (i: number) => (i - 1.5) * 6.2;
 export function ease(t: number, a: number, b: number) {
   const v = Math.max(0, Math.min(1, (t - a) / (b - a)));
@@ -35,6 +37,8 @@ export interface ProductionEvent {
   metadata: { synthetic: true; initialTorqueNm: number };
 }
 export class Cycle {
+  structural = false;
+  loop = 0;
   time = 0;
   running = true;
   speed = 1;
@@ -52,7 +56,7 @@ export class Cycle {
       eventId,
       timestamp: Date.now(),
       simulationTime: (this.unit - 1) * duration + this.time,
-      vehicleId: "SIM-" + this.unit,
+      vehicleId: "TAKT-V" + String(this.unit).padStart(5, "0"),
       stationId: "04",
       eventType,
       status,
@@ -66,14 +70,15 @@ export class Cycle {
     if (this.locked) return;
     this.running = false;
     this.time = Math.max(
-      this.phase === "reworked" ? 29 : 0,
-      Math.min(this.phase === "armed" ? 29 : duration, time),
+      this.phase === "reworked" ? 90 : 0,
+      Math.min(this.phase === "armed" ? 90 : duration, time),
     );
   }
   inject() {
     if (this.phase !== "normal") return;
     this.phase = "armed";
-    this.time = 26;
+    this.loop = 0;
+    this.time = 87;
     this.running = true;
   }
   repair() {
@@ -95,8 +100,23 @@ export class Cycle {
       return;
     }
     this.time += dt;
-    if (this.phase === "armed" && this.time >= 29) {
-      this.time = 29;
+    if (this.structural) {
+      if (this.loop) {
+        const [a, b] = intervals[this.loop];
+        if (this.time >= b) this.time = a + ((this.time - a) % (b - a));
+      } else if (this.time >= 96) {
+        this.time = 96;
+        this.running = false;
+      }
+      return;
+    }
+    if (this.loop && this.time >= windows[this.loop][1]) {
+      const [a, b] = windows[this.loop];
+      this.time = a + ((this.time - a) % (b - a));
+    }
+    guard(this.time);
+    if (this.phase === "armed" && this.time >= 90) {
+      this.time = 90;
       this.phase = "held";
       this.running = false;
       this.record("DEFECT_DETECTED", "hold");
@@ -119,7 +139,7 @@ export class Cycle {
         .filter((e) => e.eventType === "VEHICLE_EXITED")
         .map((e) =>
           [
-            e.vehicleId.slice(4),
+            Number(e.vehicleId.slice(6)),
             duration,
             e.metadata.initialTorqueNm,
             e.metadata.initialTorqueNm === 82 ? "yes" : "no",

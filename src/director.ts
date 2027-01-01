@@ -1,11 +1,15 @@
-﻿import * as T from "three";
+import { bodyX } from "./structurePlan";
+import { route } from "./flow";
+import * as T from "three";
 import { OrbitControls } from "three/addons/controls/OrbitControls.js";
 import { bay, ease } from "./simulation";
 import { V } from "./parts";
 export class Director {
   controls: OrbitControls;
   camera: T.PerspectiveCamera;
-  mode: "Tour" | "Orbit" | "Focus" = "Tour";
+  mode: "Tour" | "Orbit" | "Focus" | "Follow" = "Follow";
+  structural = false;
+  preset = 0;
   station = 0;
   target = V();
   eye = V();
@@ -15,10 +19,11 @@ export class Director {
     c.enablePan = false;
     c.maxPolarAngle = 1.49;
     c.minDistance = 1.25;
-    c.maxDistance = 80;
+    c.maxDistance = 240;
     c.addEventListener("start", () => (this.mode = "Orbit"));
   }
   focus(i: number) {
+    this.preset = 0;
     this.mode = "Focus";
     this.station = i;
   }
@@ -47,56 +52,102 @@ export class Director {
       c.fov = fov;
     };
     const overview = (u: number) =>
-      shot(0, 1.02, 1.07, 0, 9 - u * 4, 10.2, 25.2, 34);
-    if (!tour) {
-      if (!this.station) overview(0.4);
+      shot(0, 0, 1.1, 0, 17 - u * 4, 24.5, 31, 39);
+    const bayShot = (i: number) => {
+      if (i === 2) shot(2, 0, 1.35, 1.12, 3.44, 1.39, 3.57, 39);
+      else if (i === 3) shot(3, 1.04, 1.19, 1.38, 1.05, 1.01, 3.62, 40);
+      else if (i === 4) shot(4, 1, 1.39, 0.83, 2.44, 1.42, 4.41, 39);
+      else shot(1, 0, 1.4, 0, 2.27, 2.11, 6.36, 38);
+    };
+    if (this.structural) {
+      const i = t < 24 ? 1 : t < 50 ? 2 : t < 68 ? 3 : 4;
+      const j = tour ? i : this.station;
+      const x = bodyX(t);
+      const view =
+        this.mode === "Follow"
+          ? 10
+          : (tour ? 0 : this.preset) ||
+            (tour && t < 1.75
+              ? 0
+              : j === 1
+                ? t >= 19 && t < 24
+                  ? 11
+                  : t % 8 > 5.2
+                    ? 2
+                    : 1
+                : j === 2
+                  ? t < 36
+                    ? 3
+                    : t < 40
+                      ? 10
+                      : 4
+                  : j === 3
+                    ? t < 52
+                      ? 4
+                      : t < 55
+                        ? 5
+                        : t < 61
+                          ? 6
+                          : 7
+                    : j === 4
+                      ? t < 72
+                        ? 10
+                        : t < 80
+                          ? 8
+                          : t < 84
+                            ? 10
+                            : 9
+                      : 0);
+      const shots = [
+        [0, 1, 0, 15.4, 24.5, 31],
+        [-10, 2.03, -6, -2.31, 1.83, 6.03],
+        [-5.3, 1.21, -6, 2.43, 3.82, 3.64],
+        [-7, 1, 0, 3.35, 3.55, 5.07],
+        [-1, 1.23, 0, 4.12, 4.19, 6.84],
+        [-1.6, 1.62, -5.56, 3.21, 2.55, 4.44],
+        [-1.41, 1.85, -2.31, 5.56, 4.21, 6.51],
+        [-1.55, 2.14, 0.54, 1.16, 1.35, 2.31],
+        [6, 1.43, 0.38, 4, 3.7, 6.24],
+        [Math.max(10, x), 1.46, 0.1, 4.26, 2.14, 5.68],
+        [x, 1.35, 0, 3.7, 3.87, 7.25],
+        [6.24, 1.48, 3.2, 2.54, 1.82, 3.35],
+      ];
+      const [tx, y, z, dx, dy, dz] = shots[view];
+      if (!view) overview(0.4);
       else
         shot(
-          this.station,
-          0,
-          1.52,
-          0,
-          this.station === 3 ? 0.48 : 2.69,
-          2.18,
-          7.62,
-          portrait ? 41 : 37,
+          this.mode === "Follow" ? i : j,
+          tx - bay((this.mode === "Follow" ? i : j) - 1),
+          y,
+          z,
+          dx,
+          dy,
+          dz,
+          39,
         );
-    } else if (t < 4) {
-      if (portrait) shot(1, 0, 1.87, 0, 2.4 - t * 0.36, 2.4, 6, 41);
-      else overview(t / 4);
-    } else if (t < 8)
-      shot(1, 0, 1.21, 0, -2 + 4 * ease(t, 4, 8), 1.23, 5.56, 39);
-    else if (t < 13)
-      shot(1, -0.44, 2.12, -0.64, 1.23 - (t - 8) * 0.24, 1.8, 2.69, 36);
-    else if (t < 16)
-      shot(1, 1.58, 2.51, -1.65, 1.31 - 0.33 * (t - 13), 0.61, 3.94, 36);
-    else if (t < 21)
-      shot(
-        2,
-        -0.51 + ease(t, 16, 21),
-        1.46,
-        0,
-        2.54 - 0.23 * (t - 16),
-        1.78,
-        5.49,
-        38,
-      );
-    else if (t < 26)
-      shot(3, 1.32, 1.03, 1.08, -2.56, 0.977, 2.08 - 0.178 * (t - 21), 38);
-    else if (t < 30)
-      shot(4, 0, 1.504, 0, -2.41 + 0.47 * (t - 26), 1.38, 6.461, 36);
-    else if (t < 32)
-      shot(
-        4,
-        6.2 * ease(t, 32, 35),
-        1.291,
-        0,
-        3.98 - 0.49 * (t - 30),
-        1.017,
-        5.34,
-        36,
-      );
-    else overview(ease(t, 32, 35) - 1);
+    } else if (this.mode === "Follow" || tour) {
+      const i = t < 16 ? 1 : t < 49 ? 2 : t < 73 ? 3 : 4;
+      if (tour && t < 3) overview(t / 3);
+      else if (tour && t > 8 && t < 14)
+        shot(1, -0.44, 2, -0.5, 1.4 - 0.24 * (t - 8), 1.8, 3);
+      else if (
+        tour &&
+        ((t >= 29 && t < 49) || (t >= 54 && t < 73) || (t >= 78 && t < 90))
+      )
+        bayShot(i);
+      else
+        shot(
+          i,
+          Math.max(-11.5, Math.min(11.5, route(t))) - bay(i - 1),
+          1.32,
+          0.35,
+          2.48,
+          2.32,
+          7.33,
+          38,
+        );
+    } else if (this.station) bayShot(this.station);
+    else overview(0.4);
     c.position.copy(this.eye);
     this.controls.target.copy(this.target);
     c.lookAt(this.target);

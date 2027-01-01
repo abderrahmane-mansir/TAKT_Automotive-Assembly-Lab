@@ -20,10 +20,10 @@ import {
 } from "./parts";
 import { bay, ease, Cycle } from "./simulation";
 import { robot } from "./robot";
-import { vehicle } from "./vehicle";
+
+export { carriers } from "./operations";
 export function machinery(scene: Part, debug: boolean) {
-  const fixtures = group(scene, bay(0)),
-    trays = group(scene, bay(2));
+  const fixtures = group(scene, bay(0));
   const arms: ((t: number) => void)[] = [];
   const rollerGeo = new T.CylinderGeometry(
     0.067,
@@ -165,10 +165,6 @@ export function machinery(scene: Part, debug: boolean) {
       }
       if (i === 2) {
         for (const k of sides) {
-          box(trays, steel, s * 1.325, 0.552, k * 1.594, 0.52, 0.061, 0.219);
-          box(trays, dark, s * 1.325, 0.374, k * 1.594, 0.187, 0.316, 0.119);
-        }
-        for (const k of sides) {
           box(
             p,
             steel,
@@ -217,7 +213,7 @@ export function machinery(scene: Part, debug: boolean) {
           ),
         );
     }
-    const cab = i === 2 ? 1.295 : 0;
+    const cab = 0;
     box(p, steel, cab, 0.904, -2.238, 0.833, 1.348, 0.525, 0.033);
     box(p, dark, cab, 1.131, -1.963, 0.614, 0.451, 0.036);
     box(p, strip, cab, 1.222, -1.939, 0.441, 0.022, 0.014);
@@ -239,22 +235,15 @@ export function machinery(scene: Part, debug: boolean) {
     bake(p);
   }
   bake(fixtures);
-  bake(trays);
+
   return (cycle: Cycle) => {
     const t = cycle.time;
-    fixtures.position.y = -0.52 * (1 - ease(t, 1, 4) + ease(t, 14, 16));
-    trays.position.y = -0.363 * (1 - ease(t, 15.46, 16.92) + ease(t, 19, 20));
+    fixtures.position.y = -0.52 * (1 - ease(t, 7, 8) + ease(t, 14, 16));
+
     arms.forEach((f) => f(t));
     scan.position.x =
-      bay(3) - 2.407 + 4.814 * (ease(t, 25, 29) - ease(t, 29.1, 30.66));
+      bay(3) - 2.407 + 4.814 * (ease(t, 78, 79.5) - ease(t, 79.5, 81));
     fault.visible = cycle.locked;
     signal.color.set(cycle.locked ? 0xff4545 : 0x35e6a1);
-  };
-}
-export function carriers(scene: Part) {
-  const cars = [-1, 0, 1, 2, 3].map((i) => vehicle(scene, i));
-  return (t: number, color: number) => {
-    const travel = ease(t, 32, 35);
-    cars.forEach((f) => f(t, travel, color));
   };
 }

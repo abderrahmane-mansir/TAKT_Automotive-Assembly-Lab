@@ -13,7 +13,7 @@ export function studio() {
   renderer.shadowMap.type = T.PCFShadowMap;
   document.body.prepend(renderer.domElement);
   const scene = new T.Scene(),
-    camera = new T.PerspectiveCamera(36, 1, 0.045, 145);
+    camera = new T.PerspectiveCamera(36, 1, 0.045, 280);
   scene.background = new T.Color(0x080a0d);
   scene.fog = new T.FogExp2(0x080a0d, 0.004);
   const env = new RoomEnvironment(),
@@ -70,7 +70,7 @@ export function studio() {
     depthWrite: false,
   });
   for (let i = -12; i <= 12; i += 3)
-    mesh(scene, new T.PlaneGeometry(8, 8.5), ao, i, 0).rotation.x =
+    mesh(scene, new T.PlaneGeometry(8, 8.5), ao, i, -0.005).rotation.x =
       -Math.PI / 2;
   function dispose() {
     const resources = new Set<T.BufferGeometry | T.Material | T.Texture>();

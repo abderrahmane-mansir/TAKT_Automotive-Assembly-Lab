@@ -21,7 +21,7 @@ import {
   type Part,
 } from "./parts";
 import { ease, solve } from "./simulation";
-import { wheelFit } from "./vehicle";
+import { wheelPath } from "./flow";
 type Tool = "weld" | "paint" | "grip" | "inspect";
 interface Spec {
   x: number;
@@ -168,6 +168,10 @@ function link(parent: Part, L: number, r: number, color: number, id: string) {
 
   bake(p);
   p.add(bolts);
+  bolts.userData.fine = true;
+  for (const child of p.children)
+    if (child instanceof T.Mesh && child.material.map)
+      child.userData.fine = true;
   return p;
 }
 const standardBolt = new T.MeshStandardMaterial({
@@ -243,10 +247,9 @@ export function robot(
       [0, -0.353, 0],
       [0.186, -0.4, 0],
       [0.192, -0.628, 0],
-      [0.046, -0.67, 0],
+      [0.194, -0.62, 0],
     ]);
     cyl(spindle, 0xc77946, 0, -0.535, 0, 0.036, 0.178);
-    cyl(spindle, alu, 0, -0.637, 0, 0.016, 0.066);
   } else if (tool === "paint") {
     cyl(spindle, steel, 0, -0.428, 0, 0.061, 0.275, "y", 20, 0.12);
     cyl(spindle, ink, 0, -0.573, 0, 0.078, 0.045);
@@ -262,6 +265,27 @@ export function robot(
     cyl(spindle, strip, 0, -0.512, 0, 0.054, 0.02);
   }
   bake(spindle);
+  // Opposing lower jaw and sliding copper electrode for structural work.
+  const ram = group(spindle),
+    jaw = group(spindle);
+  if (tool === "weld") {
+    tube(jaw, steel, 0.027, [
+      [0.19, -0.57, 0],
+      [0.23, -0.69, 0],
+      [0.2, -0.77, 0],
+      [0, -0.77, 0],
+    ]);
+    cyl(jaw, 0xd78047, 0, -0.731, 0, 0.019, 0.089);
+    tube(jaw, ink, 0.016, [
+      [0, -0.31, 0.08],
+      [0.23, -0.4, 0.09],
+      [0.24, -0.65, 0.06],
+      [0.18, -0.76, 0],
+    ]);
+    cyl(ram, 0xd78047, 0, -0.63, 0, 0.022, 0.072);
+    bake(jaw);
+    bake(ram);
+  }
   const tip = group(spindle, 0, -0.67);
   const sparks = group(tip);
   let rays: T.InstancedMesh | undefined;
@@ -299,7 +323,7 @@ export function robot(
   const goal = V(),
     offset = V(),
     marker = group(scene);
-  if (import.meta.env.DEV) {
+  if (import.meta.env.DEV || id.startsWith("BIW")) {
     tip.name = "TCP " + id;
     marker.name = "Target " + id;
   }
@@ -327,8 +351,20 @@ export function robot(
       V(1, 0, 0),
       tool === "grip" ? (sign * Math.PI) / 2 : 0,
     );
-  return (time: number) => {
-    const t = time - (side < 0 ? 0.16 : 0),
+  return (
+    time: number,
+    job?: { point: T.Vector3; close: number; fire: boolean; angle: number },
+  ) => {
+    const t =
+        (tool === "weld"
+          ? 0
+          : tool === "paint"
+            ? time - 7
+            : tool === "inspect"
+              ? time - 59
+              : tool === "grip"
+                ? 0
+                : time) - (side < 0 ? 0.16 : 0),
       weld = tool === "weld",
       grip = tool === "grip";
     const start = weld ? 8.31 : grip ? 17 : tool === "paint" ? 14 : 19;
@@ -354,7 +390,7 @@ export function robot(
           ? 2.43 - 0.42 * ease(Math.abs(targetX + 0.32), 0.7, 1.73)
           : 2.38;
     const targetZ = grip
-      ? sign * (0.913 + 0.79 * (1 - wheelFit(time, targetX)))
+      ? sign * wheelPath(time, targetX > 0).tool
       : weld
         ? -0.65
         : tool === "paint"
@@ -362,10 +398,15 @@ export function robot(
           : -0.49;
     const lift = weld ? 0.132 * Math.sin(Math.PI * pass) ** 2 : 0;
     goal.set(
-      T.MathUtils.lerp(x - side * 0.87, center + targetX, reach),
+      T.MathUtils.lerp(
+        x - side * (grip ? 0.42 : 0.87),
+        center + targetX,
+        reach,
+      ),
       T.MathUtils.lerp(2.12, targetY + lift, reach),
-      T.MathUtils.lerp(z - sign * 0.92, targetZ, reach),
+      T.MathUtils.lerp(z - sign * (grip ? 0.28 : 0.92), targetZ, reach),
     );
+    if (job) goal.copy(job.point);
     marker.position.copy(goal);
     offset
       .set(0, 0.67, 0)
@@ -388,19 +429,24 @@ export function robot(
     elbow.rotation.z = -bend;
     elbow.getWorldQuaternion(inverse);
     wrist.quaternion.copy(inverse.invert()).multiply(orientation);
-    spindle.rotation.y = grip ? 0 : reach * 0.46;
+    spindle.rotation.y = job ? job.angle : grip ? 0 : reach * 0.46;
+    ram.position.y = job?.close !== undefined ? 0.066 * (1 - job.close) : 0;
     if (mist)
       mist.visible =
         reachable &&
         t > (side < 0 ? 15.8 : 18.25) &&
         t < (side < 0 ? 18.45 : 20.95);
     if (flash) {
-      const age = Math.min(
-        Math.abs(t - 9.36),
-        Math.abs(t - 10.98),
-        Math.abs(t - 12.68),
-      );
-      sparks.visible = reachable && age < 0.176;
+      const age = job
+        ? job.fire
+          ? 0.09
+          : 1
+        : Math.min(
+            Math.abs(t - 9.36),
+            Math.abs(t - 10.98),
+            Math.abs(t - 12.68),
+          );
+      sparks.visible = reachable && age < 0.176 && (!job || job.close === 1);
       flash.intensity = sparks.visible ? 2.8 * (1 - age / 0.176) : 0;
       if (sparks.visible && rays) {
         for (let i = 0; i < rays.count; i++) {
@@ -420,5 +466,6 @@ export function robot(
         rays.instanceMatrix.needsUpdate = true;
       }
     }
+    return reachable;
   };
 }

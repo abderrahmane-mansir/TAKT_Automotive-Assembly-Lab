@@ -1,4 +1,6 @@
-﻿import { Cycle } from "./simulation";
+import { intervals, stageAt } from "./structurePlan";
+import { windows } from "./flow";
+import { Cycle } from "./simulation";
 import { Director } from "./director";
 import { colors } from "./vehicle";
 export const $ = <E extends HTMLElement = HTMLElement>(q: string) =>
@@ -28,11 +30,41 @@ export function interfaceFor(c: Cycle, d: Director, canvas: HTMLCanvasElement) {
     main = $("main"),
     paint = $<HTMLSelectElement>("#paint"),
     quality = $<HTMLSelectElement>("#quality");
-  const names = ["Overview", "Body Shop", "Paint", "Assembly", "Inspection"];
+  const structural = c.structural;
+  const selector = $<HTMLSelectElement>("#department");
+  selector.value = structural ? "body" : "assembly";
+  selector.onchange = () => {
+    const url = new URL(location.href);
+    url.searchParams.set("department", selector.value);
+    location.assign(url);
+  };
+  const views = $<HTMLSelectElement>("#views");
+  views.parentElement!.hidden = !structural;
+  if (structural) {
+    paint.parentElement!.hidden = true;
+    for (const key of ["csv", "fault"]) $("#" + key).hidden = true;
+    $("#follow").textContent = "Follow body (V)";
+    $("#explore").title = "Equipped reference vehicle (E)";
+    views.onchange = () => {
+      const n = +views.value;
+      d.focus([0, 1, 1, 2, 2, 3, 3, 3, 4, 4, 4][n]);
+      d.preset = n === 10 ? 11 : n;
+      c.loop = 0;
+      c.seek([59, 3, 7, 30, 43, 54, 57, 62, 75, 92, 23][n]);
+      views.value = "";
+      tools.hidden = true;
+    };
+  }
+  const names = structural
+    ? ["Overview", "Press", "Frame", "Roof", "Fit"]
+    : ["Overview", "Body Shop", "Doors", "Wheels", "Inspection"];
   const nav = names.map((name, i) => {
     const b = document.createElement("button");
     b.innerHTML = (i ? "<span>0" + i + "</span>" : "") + name;
-    b.onclick = () => d.focus(i);
+    b.onclick = () => {
+      c.loop = 0;
+      d.focus(i);
+    };
     $("nav").append(b);
     return b;
   });
@@ -58,23 +90,48 @@ export function interfaceFor(c: Cycle, d: Director, canvas: HTMLCanvasElement) {
     d.focus(d.station);
     menu();
   };
+  const rate = (v: number) => {
+    c.speed = v;
+    $("#speed").textContent = v + "\u00d7";
+  };
+  $("#follow").onclick = () => {
+    c.loop = 0;
+    d.preset = 0;
+    d.mode = "Follow";
+    rate(1);
+    menu();
+  };
+  $("#loop").onclick = () => {
+    if (c.phase !== "normal") return;
+    c.loop = d.station || 1;
+    d.focus(c.loop);
+    c.seek((structural ? intervals : windows)[c.loop][0]);
+    c.running = true;
+    menu();
+  };
   $("#tour").onclick = () => {
+    c.loop = 0;
+    rate(d.mode === "Tour" ? 1 : 2);
     if (d.mode === "Tour") d.focus(d.station);
     else {
       d.mode = "Tour";
       if (!c.locked) c.running = true;
     }
   };
-  $("#prev").onclick = () => d.focus((d.station + 4) % 5);
-  $("#next").onclick = () => d.focus((d.station + 1) % 5);
+  $("#prev").onclick = () => nav[(d.station + 4) % 5].click();
+  $("#next").onclick = () => nav[(d.station + 1) % 5].click();
   $("#play").onclick = () => {
+    if (structural && c.time >= 96) c.time = 0;
     if (c.phase !== "held") c.running = !c.running;
   };
   $("#speed").onclick = () => {
-    c.speed = c.speed === 2 ? 0.5 : c.speed * 2;
+    c.speed = c.speed === 4 ? 0.25 : c.speed * 2;
     $("#speed").textContent = c.speed + "×";
   };
-  range.oninput = () => c.seek(+range.value);
+  range.oninput = () => {
+    c.loop = 0;
+    c.seek(+range.value);
+  };
   $("#fault").onclick = () => {
     c.inject();
     d.focus(4);
@@ -94,6 +151,7 @@ export function interfaceFor(c: Cycle, d: Director, canvas: HTMLCanvasElement) {
     location.reload();
   };
   window.addEventListener("keydown", (e) => {
+    if (document.body.classList.contains("inspecting")) return;
     if (e.key === "Escape") {
       menu();
       main.hidden = false;
@@ -111,16 +169,24 @@ export function interfaceFor(c: Cycle, d: Director, canvas: HTMLCanvasElement) {
       return;
     const key = e.key.toLowerCase(),
       id = (
-        { " ": "play", h: "hide", c: "tour", r: "reset", f: "full" } as Record<
-          string,
-          string
-        >
+        {
+          " ": "play",
+          v: "follow",
+          l: "loop",
+          h: "hide",
+          c: "tour",
+          r: "reset",
+          f: "full",
+        } as Record<string, string>
       )[key];
     if (id) {
       e.preventDefault();
       $("#" + id).click();
     }
-    if (/^[0-4]$/.test(key)) d.focus(+key);
+    if (/^[0-4]$/.test(key)) {
+      c.loop = 0;
+      d.focus(+key);
+    }
   });
   let last = "",
     station = -1;
@@ -128,9 +194,10 @@ export function interfaceFor(c: Cycle, d: Director, canvas: HTMLCanvasElement) {
     color: () => colors[paint.value as keyof typeof colors],
     update() {
       range.value = String(c.time);
-      range.style.setProperty("--t", (c.time / 35) * 100 + "%");
+      range.style.setProperty("--t", (c.time / 96) * 100 + "%");
       $("time").textContent =
-        "00:" + String(Math.floor(c.time)).padStart(2, "0");
+        (c.time < 60 ? "00:" : "01:") +
+        String(Math.floor(c.time % 60)).padStart(2, "0");
       if (station !== d.station) {
         station = d.station;
         nav.forEach((b, i) => {
@@ -139,32 +206,48 @@ export function interfaceFor(c: Cycle, d: Director, canvas: HTMLCanvasElement) {
         });
         $("#tag").textContent = station
           ? "0" + station + " / 04"
-          : "Line 01 / Overview";
+          : "Plant 01 / Cutaway";
         $("h1").textContent = [
-          "Assembly line",
+          "Factory overview",
           "Body shop",
-          "Paint shop",
+          "Door handling",
           "Final assembly",
           "Quality control",
         ][station];
         $("#note").textContent = [
           "Automotive Assembly Intelligence.",
-          "Robotic body welding",
-          "Metallic finish application",
-          "Wheel and trim installation",
-          "Surface inspection",
+          "Equipped vehicle transfer",
+          "Finish and hinge alignment",
+          "Assisted wheel installation",
+          "Panel gap and hood check",
         ][station];
         if (!matchMedia("(prefers-reduced-motion: reduce)").matches)
           $("section").animate([{ opacity: 0.4 }, { opacity: 1 }], {
             duration: 230,
           });
       }
-      const state = [c.phase, c.running, c.unit, d.mode].join();
+      if (structural) {
+        $("h1").textContent = [
+          "Body in white",
+          "Stamping",
+          "Body framing",
+          "Roof joining",
+          "Closure fit",
+        ][station];
+        $("#note").textContent = stageAt(c.time).replaceAll("_", " ");
+        $("#count").textContent =
+          "Separate studies. Pretreatment and paint pending.";
+      }
+      const state = [c.phase, c.running, c.unit, c.loop, d.mode].join();
       if (last === state) return;
       last = state;
       $("#play").title = c.running ? "Pause (Space)" : "Play (Space)";
       icon("play", c.running ? paths.pause : paths.play);
-      $("#mode").textContent = d.mode === "Tour" ? "Cinematic" : d.mode;
+      $("#mode").textContent = c.loop
+        ? "Replay " + c.loop
+        : d.mode === "Tour"
+          ? "Cinematic"
+          : d.mode;
       $("#tour").classList.toggle("on", d.mode === "Tour");
       $("#stats").textContent =
         c.phase === "held"
@@ -177,7 +260,8 @@ export function interfaceFor(c: Cycle, d: Director, canvas: HTMLCanvasElement) {
                 ? "Armed"
                 : "Running";
       $("#stats").classList.toggle("warn", !c.running || c.phase === "armed");
-      $("#count").textContent = c.unit - 1 + " released · session only";
+      if (!structural)
+        $("#count").textContent = c.unit - 1 + " released · session only";
       $("#hold").hidden = c.phase !== "held";
       if (c.phase === "held") main.hidden = false;
       $<HTMLButtonElement>("#play").disabled = c.phase === "held";

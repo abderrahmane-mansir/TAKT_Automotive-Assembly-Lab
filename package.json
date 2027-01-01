@@ -1,14 +1,16 @@
-﻿{
+{
   "name": "takt",
   "private": true,
-  "version": "0.2.0",
+  "version": "0.3.2-a",
   "type": "module",
   "scripts": {
     "dev": "vite",
     "build": "tsc --noEmit && vite build --base=./",
     "preview": "vite preview",
     "test": "node --test tests/*.test.mjs",
-    "qa": "node tests/review.mjs"
+    "qa:body": "node tests/structure.mjs",
+    "qa": "node tests/continuity.mjs",
+    "test:browser": "node tests/components.mjs && node tests/reach.mjs && node tests/ownership.mjs && node tests/playback.mjs && node tests/browser.mjs"
   },
   "dependencies": {
     "three": "0.187.0"

@@ -9,7 +9,7 @@ try {
   p.on("console", (m) => {
     if (m.type() === "error") console.error(m.text().slice(0, 500));
   });
-  await p.goto("http://localhost:5173");
+  await p.goto("http://localhost:5173/?department=assembly");
   await p.waitForSelector("[data-ready]", { timeout: 60000 });
   console.log(
     await p.evaluate(() => {

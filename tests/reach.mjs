@@ -6,7 +6,7 @@ try {
     viewport: { width: 640, height: 400 },
     reducedMotion: "reduce",
   });
-  await p.goto("http://localhost:5173/");
+  await p.goto("http://localhost:5173/?department=assembly");
   await p.waitForSelector("[data-ready]", { timeout: 90000 });
   const checks = await p.evaluate(() => {
     const { scene, cycle, run } = lab;
@@ -16,7 +16,7 @@ try {
     });
     const a = scene.getObjectByName("Target P 01"),
       b = scene.getObjectByName("Target P 02");
-    for (let i = 0; i <= 350; i++) {
+    for (let i = 0; i <= 960; i++) {
       cycle.time = i / 10;
       run(cycle);
       if (a.position.distanceTo(b.position) < 0.6)
@@ -27,7 +27,7 @@ try {
       const tip = o.position.clone();
       let max = 0,
         peak = 0;
-      for (let i = 0; i <= 350; i++) {
+      for (let i = 0; i <= 960; i++) {
         cycle.time = i / 10;
         run(cycle);
         const distance = o.getWorldPosition(tip).distanceTo(target.position);

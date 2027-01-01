@@ -1,57 +1,87 @@
-﻿# TAKT — Automotive Assembly Intelligence
+﻿# TAKT · Automotive Assembly Intelligence
 
-An independent interactive manufacturing simulation by Abderrahmane MANSIR, a master's student in Information Systems and Artificial Intelligence in Morocco. Version 0.2 explores how an automotive body progresses through four workstations. All designs and readings are illustrative. There is no manufacturer affiliation, industrial validation, predictive model or live factory connection.
+**V0.3.2A | Structural manufacturing and body-in-white**
 
-![The four stations](docs/shots/overview.jpg)
+An independent interactive automotive manufacturing study by Abderrahmane MANSIR. The warehouse, compact combustion vehicle and production data are illustrative. No automaker affiliation, proprietary plant layout, industrial validation or AI predictions are implied.
 
-## Run locally
+![Cutaway plant](docs/032a/01-factory-overview.jpg)
 
-Use Node 22.18+ or Node 24+ with npm and a WebGL 2 browser. Development was tested with Node 26.13.1. Run these commands from the repository root.
+## Start
+
+Use Node 22.18+ or Node 24+ with npm and a WebGL 2 browser. The development machine used Node 26.13.1.
 
 ```sh
 npm install
 npm run dev
 ```
 
-Open the local address printed by Vite. For a type-checked production build and local preview, run the following.
+Open the address printed by Vite. Run a type-checked build and preview with the following commands.
 
 ```sh
 npm run build
 npm run preview
 ```
 
-To deploy, serve the contents of `dist/` on a static HTTP host, retaining the assets folder and Three.js license. Relative asset URLs allow subdirectory hosting. No keys, API, paid assets or runtime network services are required.
+Serve the contents of `dist/` on any static HTTP host, including the Three.js license. The build uses relative paths. All visual assets are generated locally.
 
-## Explore
+## Build the body
+
+The default department runs a 96-second structural demonstration. Press **V** to follow the body or use the camera menu to pause on a specific operation. Press **Space** to resume. Try the roof pickup at 54 s, weld at 62 s and initial door fit at 78 s. Press **0** for the overview. Use **1-4** then **L** to replay pressing, framing, roofing or closure fit and inspection. The final state awaits pretreatment. Restart to reset material stocks.
+
+**E** opens an equipped reference vehicle in isolation. Leaving it restores the bare body. The department selector reloads the page and starts a separate study. The connection between these studies remains future work.
+
+[Review and recordings](docs/V0.3.2A_REVIEW.md) | [Body sequence](docs/BODY_IN_WHITE.md) | [Joining](docs/WELDING_SYSTEM.md)
+
+## Downstream assembly study
+
+Select the assembly department or append `?department=assembly` to the URL for the following walkthrough.
+
+A single equipped vehicle moves through a 96-second study. Press **V** for follow at 1x. **C** enters the accelerated tour at 2x. Use **Space** to resume if reduced motion paused the scene. For an operation replay, press the station number, then **L**. Drag to orbit without changing time. Select **V** to leave replay and follow the same unit. The tools menu also provides these controls.
+
+| Keys | Operation | Seconds |
+| --- | --- | --- |
+| 1 then L | Inbound gate and transfer | 0-16 |
+| 2 then L | Remove and reinstall front right door | 29-49 |
+| 3 then L | Four assisted wheel installations | 54-73 |
+| 4 then L | Human panel check and hood cycle | 78-90 |
+
+[Review footage and findings](docs/V0.3.1.1_REVIEW.md) | [Audit](docs/V0.3.1.1_AUDIT.md) | [Workers](docs/WORKER_SYSTEM.md) | [Ownership](docs/COMPONENT_LIFECYCLE.md)
+
+## Owner walkthrough
+
+1. Press **0** to frame the cutaway. Use the tools menu to show the roof or cut it away. Drag to orbit and scroll or pinch to zoom. Keys **1–4** focus the existing four production stations.
+2. Press **E** or select **Components**. The production carrier moves into an equipped technical preview. It temporarily seats staged wheels and returns the door to its hinge. Production pauses. Click a visible part or use the selector for hidden parts. **Detail view** reframes the selection. **Whole car** returns to the overall view.
+3. Open all four doors, then close them. Select one door, lower the window, pull the handle and try **Support & detach**. Watch the same part move onto a stand. Return it with **Return & attach**. The stage selector previews individual door states.
+4. Open **Hood**, select **Detail view** and switch between bare and equipped configurations. Open **Tailgate** to see the cargo floor. Select a wheel, separate it from the hub and turn the rotation slider. The caliper stays fixed.
+5. Drag **Explode** to separate assemblies along authored axes. Exit with **E**, **Escape** or **Exit**. Inspection edits are temporary and do not change production records.
+
+![Exploded vehicle](docs/shots/031-exploded.jpg)
+
+## Playback
 
 | Input | Action |
 | --- | --- |
-| Space | Pause or play |
-| 0 / 1–4 | Frame the line or select a station |
-| C | Toggle the automatic tour |
-| H | Hide or restore the interface |
-| F | Toggle fullscreen where supported |
-| R | Reset to the current station framing |
-| Escape | Close tools or restore controls |
-| Drag / wheel / pinch | Orbit or zoom |
-| Double-click the clean view | Restore controls |
-| Timeline | Pause and seek within the 35-second cycle |
-| Speed | Cycle through 1×, 2× and 0.5× |
+| Space | Pause or resume |
+| C | Toggle cinematic tour |
+| H | Hide or restore the factory interface |
+| F | Fullscreen if supported |
+| R | Reset current station camera |
+| Timeline | Pause and seek within the 96-second study |
+| Speed | 0.25x, 0.5x, 1x, 2x or 4x |
 
-For presentation, start the tour, press F and then H. With reduced motion enabled the application starts paused in a fixed view. Press C to opt into the tour.
+Reduced-motion preference starts the simulation paused. For a clean tour enable cinematic playback, then use F and H. Double-click the clean view to restore the overlay.
 
-The sliders icon opens simulation tools. Choose a paint finish, adjust quality or export synthetic completed cycles. Export before changing quality, which reloads the scene and clears the session. Injecting a fault jumps to the inspection sequence. The unit stops on a simulated 82 N·m fastening result. Choose **Rework & retest** to release it after retesting. The moving arch illustrates surface inspection. It does not sense torque.
+The tools menu includes paint finish, quality, synthetic fault injection and CSV export. Quality changes reload the scene and clear session history. A simulated fastening failure holds the unit at inspection until **Rework & retest**. Export includes released cycles and initial fastening readings. The visual gate represents surface inspection.
 
-## Development
+## Verification
 
-TypeScript and Three.js implement the scene without a UI framework. The renderer, geometry library, station equipment, vehicles, kinematics, camera, manufacturing clock and interface are separate modules. See [architecture](docs/ARCHITECTURE.md).
+- Run `npm test` for Node tests. With Chromium installed and Vite on port 5173, run `node tests/structure.mjs` for structural checks and stills. Add `--clips` with FFMPEG configured to regenerate the four sampled videos, then run `node tests/bodyClips.mjs` for a contact sheet.
+- Install the Chromium runtime with `npx playwright install chromium` if necessary. With the development server listening on port 5173, run `npm run test:browser` for component, reach, layout and production checks. Run `npm run qa` to capture the corrective milestone or `npm run qa -- --clips` to include sampled WebM sequences with FFMPEG configured and `node tests/portrait.mjs` to verify depth, picking and bare-shell visibility.
+- With the production preview listening on port 4173, run `node tests/preview.mjs` for quality preset and missing-WebGL checks.
+- Append `?debug` or `?perf` to the dev URL for robot diagnostics or rendering statistics.
 
-- `npm test` runs simulation and kinematics tests.
-- For browser QA, install Chromium with `npx playwright install chromium` if missing. Run the dev server on port 5173 in another terminal. Use `node tests/reach.mjs`, `node tests/browser.mjs` and `npm run qa`. Browser checks and screenshot capture write to `docs/shots/`.
-- In development, append `?perf` for live renderer counters or `?debug` for axes, target markers, bounds and approximate reach envelopes.
+## Scope
 
-## Scope and review
+Only the downstream demonstration starts with a pre-equipped vehicle. Its welding robots stay parked. The legacy finish pass remains a colour approximation. Pretreatment, spatial coating and intermediate assembly are pending.
 
-The line uses staged assemblies, simplified tooling and a fixed nominal cadence. It omits detailed process physics, collision certification, paint curing and many manufacturing steps. Performance on physical GPUs remains to be tested.
-
-[Design review](docs/V0.2_REVIEW.md) · [Performance](docs/PERFORMANCE.md) · [Known issues](docs/KNOWN_ISSUES.md) · [Roadmap](docs/V0.3_ROADMAP.md) · [Credits](ASSET_CREDITS.md) · [Changes](CHANGELOG.md)
+[Owner review](docs/V0.3.1.1_REVIEW.md) · [Master checklist](docs/V0.3_MASTER_PLAN.md) · [Architecture](docs/ARCHITECTURE.md) · [Process](docs/MANUFACTURING.md) · [Assumptions](docs/ASSUMPTIONS.md) · [Performance](docs/PERFORMANCE.md) · [Known issues](docs/KNOWN_ISSUES.md) · [Credits](ASSET_CREDITS.md)

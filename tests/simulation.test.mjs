@@ -6,9 +6,9 @@ test("pause, speed and boundary carry", () => {
   c.speed = 2;
   c.advance(1);
   assert.equal(c.time, 2);
-  c.seek(34);
+  c.seek(95);
   c.advance(3);
-  assert.equal(c.time, 34);
+  assert.equal(c.time, 95);
   c.running = true;
   c.advance(1);
   assert.equal(c.time, 1);
@@ -17,11 +17,11 @@ test("pause, speed and boundary carry", () => {
 test("seek and replay never log a release without crossing the end in playback", () => {
   const c = new Cycle();
   for (let i = 0; i < 4; i++) {
-    c.seek(35);
+    c.seek(96);
     c.seek(12);
   }
   assert.equal(c.events.length, 0);
-  c.seek(34);
+  c.seek(95);
   c.running = true;
   c.advance(1);
   assert.equal(c.csv().split("\n").length, 2);
@@ -32,9 +32,9 @@ test("fault cannot bypass hold, retest can pause and CSV records original readin
   c.inject();
   c.advance(3.2);
   assert.equal(c.phase, "held");
-  c.seek(35);
+  c.seek(96);
   c.advance(10);
-  assert.equal(c.time, 29);
+  assert.equal(c.time, 90);
   c.repair();
   c.running = false;
   c.advance(3);
@@ -43,7 +43,7 @@ test("fault cannot bypass hold, retest can pause and CSV records original readin
   c.advance(1.7);
   assert.equal(c.phase, "reworked");
   c.advance(6);
-  assert.match(c.csv(), /1,35,82,yes,pass/);
+  assert.match(c.csv(), /1,96,82,yes,pass/);
   assert.equal(new Set(c.events.map((e) => e.eventId)).size, 5);
 });
 test("IK forward reconstruction and finite, limited unreachable poses", () => {

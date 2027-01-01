@@ -40,7 +40,13 @@ function finish(c: Finish) {
             metalness: 0.12,
             clearcoat: quality ? 0.22 : 0,
           })
-        : standard(c, c === ink ? 0.12 : 0.68, c === ink ? 0.68 : 0.34),
+        : standard(
+            c,
+            [ink, 0x20426a, 0x172c47, 0xe5a178, 0xb66f48, 0x80462e].includes(c)
+              ? 0.06
+              : 0.68,
+            [ink, 0x20426a, 0x172c47].includes(c) ? 0.77 : 0.34,
+          ),
     );
   return materials.get(c)!;
 }
