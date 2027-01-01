@@ -1,6 +1,6 @@
 import { chromium } from "playwright";
 import assert from "node:assert/strict";
-import fs from "node:fs";
+
 const b = await chromium.launch({ args: ["--enable-unsafe-swiftshader"] });
 try {
   const p = await b.newPage({
@@ -15,7 +15,8 @@ try {
       errors.push(m.text());
     }
   });
-  await p.goto("http://localhost:5173/");
+  await p.addInitScript(() => localStorage.setItem("quality", "low"));
+  await p.goto("http://localhost:5173/?department=assembly");
   await p.waitForFunction(
     () =>
       document.body.dataset.ready ||
@@ -43,7 +44,7 @@ try {
       assert(window.taktMachines.length === 6, "machine interfaces");
       const id = cell.body.uuid;
       const { compose } = await import("/src/film.ts");
-      const { Raycaster, Vector2 } =
+      const { Raycaster, Vector2, Box3 } =
         await import("/node_modules/three/build/three.module.js");
       let prev = [],
         max = 0;
@@ -105,6 +106,49 @@ try {
             prev[k] = at;
           });
         }
+        if (t >= 146 && t < 164) {
+          assert(
+            line.stations.length === 4 &&
+              line.stations.every((d) => d.node.parent === d.carrier),
+            "door guard " + t,
+          );
+          const boxes = [];
+          for (const { seat, start } of line.seats) {
+            const box = new Box3().setFromObject(seat, true);
+            const { min, max } = box;
+            if (t >= start + 2.22)
+              assert(
+                seat.parent === cell.body && seat.userData.state === "VERIFIED",
+                "seat fastening",
+              );
+            for (const other of boxes)
+              assert(!other.intersectsBox(box), "seat overlap " + t);
+            boxes.push(box);
+            const near = Math.min(Math.abs(min.z), Math.abs(max.z)),
+              far = Math.max(Math.abs(min.z), Math.abs(max.z));
+            if (near < 0.92 && far > 0.69) {
+              const front = seat.name.startsWith("SF");
+              assert(
+                min.x - 34 > (front ? -0.164 : -0.8965) &&
+                  max.x - 34 < (front ? 0.52 : -0.273) &&
+                  min.y > 0.96 &&
+                  max.y < 2.01,
+                "aperture " + seat.name + " " + t + " " + JSON.stringify(box),
+              );
+            }
+          }
+        }
+        if (t >= 181)
+          assert(
+            line.stations.every(
+              (d) =>
+                d.node.parent === cell.body &&
+                d.node.userData.inspected &&
+                d.node.userData.connected &&
+                d.node.userData.equipped,
+            ),
+            "final door check",
+          );
         if (t >= 144 && t <= 154) {
           const { x, z } = line.person.root.position;
           assert(z > 2.85 && (x < 34.82 || z > 3.79), "walk " + t);
@@ -117,7 +161,10 @@ try {
       );
       assert(cell.body.position.x === 48, "dispatch");
       line.update(148, 0x16487c);
-      assert(cell.doors[1].node.parent !== cell.body, "door transfer");
+      assert(
+        line.stations.every((d) => d.node.parent === d.carrier),
+        "door transfer",
+      );
       line.update(96, 0x16487c);
       assert(
         cell.doors.every((d) => d.node.parent === cell.body) &&
@@ -131,7 +178,7 @@ try {
         "equipped",
       );
 
-      for (let i = 0; i < 1140; i++)
+      for (let i = 0; i < 1200; i++)
         assert(Number.isFinite(cutAt(i / 30).time), "reel");
       cycle.seek(183);
       cycle.inject();
@@ -164,21 +211,6 @@ try {
   await p.waitForTimeout(500);
   assert.ok(await p.locator("#film").isVisible());
   await p.keyboard.press("Escape");
-  if (process.argv.includes("--review")) {
-    for (const t of [103, 126, 148, 192]) {
-      const data = await p.evaluate(async (t) => {
-        const { line, scene, renderer, director, hall } = lab;
-        const { compose, liveView } = await import("/src/film.ts");
-        line.hall.visible = true;
-        line.update(t, 0x16487c);
-        compose(director, t, liveView(t), 0.4);
-        hall.update(director.camera, false);
-        renderer.render(scene, director.camera);
-        return renderer.domElement.toDataURL("image/jpeg", 0.9).split(",")[1];
-      }, t);
-      fs.writeFileSync("dist/review" + t + ".jpg", Buffer.from(data, "base64"));
-    }
-  }
   assert.deepEqual(errors, []);
 } finally {
   await b.close();

@@ -21,7 +21,7 @@ import {
   type Part,
 } from "./parts";
 import { ease } from "./simulation";
-export const colors = { Silver: 0x99a5b6, Midnight: 0x16487c, Pearl: 0xe6e4dc };
+export const colors = { Silver: 0x99a5b6, Midnight: 0x12283f, Pearl: 0xe6e4dc };
 const glazing = finishes.glass,
   rubber = finishes.rubber;
 const mix = T.MathUtils.lerp;
@@ -93,8 +93,8 @@ const flank = (x: number, v: number, s: number) => [
   s *
     (width(x) -
       0.046 * (1 - v) ** 3 +
-      0.021 * Math.sin(v * 4.9) +
-      0.023 * Math.exp(-((v - 0.79) ** 2) / 0.004) -
+      0.013 * Math.sin(v * 4.9) +
+      0.011 * Math.exp(-((v - 0.79) ** 2) / 0.004) -
       0.009 * Math.exp(-((v - 0.26) ** 2) / 0.002) -
       0.033 * v ** 12),
 ];
@@ -142,7 +142,7 @@ export function door(
       v,
       s,
     );
-  panel(shell, paint, 22, 12, (u, v) => flank(mix(a, b, u), v, s));
+  panel(shell, paint, 30, 26, (u, v) => flank(mix(a, b, u), v, s));
   // Fold the skin back to the inner panel around the full perimeter.
   for (const k of [0, 1]) {
     panel(shell, paint, 15, 1, (u, v) => {
@@ -504,15 +504,15 @@ export function closures(
     const local = group(cover, -cover.position.x, -cover.position.y);
     const panelRoot = group(local);
     if (s < 0 && equipped) local.add(rearGlass);
-    panel(panelRoot, paint, 22, 18, (u, v) => {
+    panel(panelRoot, paint, 34, 38, (u, v) => {
       const x = mix(edge, s * 2.156, u),
         w = v * 2 - 1;
       return [
         x,
         belt(x) +
-          0.059 * (1 - w ** 4) +
+          0.048 * (1 - w ** 4) +
           0.021 * Math.sin(u * Math.PI) * (1 - w * w) +
-          0.023 * Math.exp(-((Math.abs(w) - 0.72) ** 2) / 0.002),
+          0.012 * Math.exp(-((Math.abs(w) - 0.72) ** 2) / 0.002),
         w * (width(x) - 0.04),
       ];
     });
@@ -628,7 +628,7 @@ function fascia(parent: Part, r: Registry, paint: T.Material) {
       box(trim, ink, -2.163, 0.739, 0, 0.064, 0.121, 1.4, 0.023);
       box(trim, red, -2.201, 0.77, 0, 0.015, 0.022, 1.45, 0.007);
     }
-    box(trim, paint, k * 2.094, 0.414, 0, 0.154, 0.299, 1.55, 0.072);
+    box(trim, paint, k * 2.094, 0.414, 0, 0.154, 0.299, 1.55, 0.033);
     box(trim, ink, k * 2.16, 0.3, 0, 0.099, 0.111, 1.58, 0.044);
     for (const s of sides) {
       const lamp = (u: number, v: number) => {
@@ -637,6 +637,21 @@ function fascia(parent: Part, r: Registry, paint: T.Material) {
         return [k * X, belt(X * k) - 0.108 + 0.078 * v + 0.018 * u, s * Z];
       };
       panel(trim, ink, 40, 2, lamp);
+      for (let j = 0; j < 6; j++) {
+        const [x, y, z] = lamp(0.061 + j * 0.079, 0.32);
+        cyl(trim, steel, x + k * 0.011, y, z, 0.021, 0.019, "x", 16);
+        cyl(
+          trim,
+          k > 0 ? alu : red,
+          x + k * 0.022,
+          y,
+          z,
+          0.015,
+          0.007,
+          "x",
+          16,
+        );
+      }
       panel(trim, k > 0 ? strip : red, 40, 1, (u, v) => {
         const [x, y, z] = lamp(u, 0.59 + 0.24 * v);
         return [x + 0.009 * k, y, z + 0.008 * s];
@@ -793,7 +808,7 @@ function cabin(r: Registry, parent: Part) {
         0.006,
         0.285,
       );
-    box(p, 0x524339, -0.244, 1.149, 0, 0.135, 0.167, 0.255, 0.065);
+    box(p, 0x524339, -0.244, 1.149, 0, 0.135, 0.148, 0.255, 0.029);
     box(p, red, 0.072, 0.537, -k * 0.249, 0.068, 0.029, 0.045);
     for (const side of sides) {
       const bolster = mesh(
@@ -807,6 +822,14 @@ function cabin(r: Registry, parent: Part) {
       bolster.scale.set(0.086, 0.265, 0.052);
       bolster.rotation.z = 0.22;
     }
+    for (const side of sides) {
+      box(p, ink, 0, 0.372, side * 0.172, 0.44, 0.025, 0.051);
+      cyl(p, steel, -0.166, 0.483, side * 0.224, 0.044, 0.023, "z");
+      for (const end of sides)
+        cyl(p, alu, end * 0.203, 0.37, side * 0.172, 0.014, 0.019);
+      box(p, 0x998575, 0.012, 0.588, 0.15 * side, 0.392, 0.003, 0.004);
+    }
+    box(p, ink, 0.072, 0.47, -k * 0.249, 0.062, 0.109, 0.043, 0.007);
     bake(seat);
   }
 }
@@ -909,7 +932,6 @@ function runningGear(r: Registry, parent: Part, i: number) {
     ).rotation.x = Math.PI / 2;
   box(stationary, 0xbe4321, 0.137, 0.01, s * 0.015, 0.065, 0.173, 0.068, 0.024);
   box(stationary, 0x752812, 0.139, 0.01, s * 0.052, 0.043, 0.109, 0.014, 0.006);
-  bake(stationary);
   const disc = group(suspension);
   cyl(disc, alu, 0, 0, 0, 0.168, 0.023, "z", 48);
   cyl(disc, steel, 0, 0, s * 0.017, 0.077, 0.045, "z");
@@ -925,6 +947,30 @@ function runningGear(r: Registry, parent: Part, i: number) {
       "z",
       5,
     );
+  for (const radius of [0.089, 0.119, 0.154, 0.161])
+    mesh(
+      disc,
+      new T.TorusGeometry(radius, 0.0012, 4, 48),
+      steel,
+      0,
+      0,
+      s * 0.0118,
+    );
+  for (const sign of sides) {
+    const strut = box(
+      stationary,
+      steel,
+      sign * 0.104,
+      -0.065,
+      -s * 0.34,
+      0.041,
+      0.046,
+      0.36,
+    );
+    strut.rotation.y = -sign * s * 0.46;
+    cyl(stationary, ink, sign * 0.18, -0.065, -s * 0.495, 0.042, 0.063, "x");
+  }
+  bake(stationary);
   bake(disc);
   const tire = r.add(
     parent,

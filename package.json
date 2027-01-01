@@ -1,7 +1,7 @@
 {
   "name": "takt",
   "private": true,
-  "version": "0.4.0",
+  "version": "1.0.0",
   "type": "module",
   "scripts": {
     "dev": "vite",
@@ -11,7 +11,8 @@
     "record": "node tests/record.mjs",
     "qa:body": "node tests/structure.mjs",
     "qa": "node tests/continuity.mjs",
-    "test:browser": "node tests/components.mjs && node tests/reach.mjs && node tests/ownership.mjs && node tests/playback.mjs && node tests/browser.mjs"
+    "test:browser": "node tests/release.mjs && node tests/v1.mjs",
+    "test:ml": "node tests/parity.mjs"
   },
   "dependencies": {
     "three": "0.187.0"

@@ -34,11 +34,11 @@ export async function studio() {
   }
   const card = light(0xffffff);
   card.color.multiplyScalar(6);
-  for (const z of [-2, 0, 2]) box(env, card, 0, 2.55, z, 6, 0.045, 0.092);
+  for (const z of [-2, 0, 2]) box(env, card, 0, 2.55, z, 6, 0.04, 0.17);
   const target = pmrem.fromScene(env, 0.018);
   if (env.background instanceof T.Texture) env.background.dispose();
   scene.environment = target.texture;
-  scene.environmentIntensity = 0.54;
+  scene.environmentIntensity = 0.65;
   env.dispose();
   pmrem.dispose();
   const sun = place(scene, new T.DirectionalLight(0xfff4e1, 2.15), 5, 14, 8);
@@ -57,7 +57,7 @@ export async function studio() {
   sun.shadow.bias = -0.00015;
   sun.shadow.radius = 2;
   place(scene, new T.DirectionalLight(0xc3daff, 2.6), -4, 5, -7);
-  place(scene, new T.HemisphereLight(0xe9f3ff, 0x6d7281, 0.73));
+  place(scene, new T.HemisphereLight(0xe9f3ff, 0x6d7281, 0.51));
   const floor = new T.ShaderMaterial({
     vertexShader:
       "varying vec3 wp;void main(){wp=(modelMatrix*vec4(position,1.)).xyz;gl_Position=projectionMatrix*viewMatrix*vec4(wp,1.);}",

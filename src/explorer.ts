@@ -1,5 +1,6 @@
-﻿import * as T from "three";
-import { type Car } from "./vehicle";
+import { Reflector } from "three/addons/objects/Reflector.js";
+import * as T from "three";
+import { colors, type Car } from "./vehicle";
 import {
   DoorState,
   VehicleEntity,
@@ -12,9 +13,11 @@ import { type Director } from "./director";
 import { type Cycle } from "./simulation";
 import { $ } from "./ui";
 const form = `
-<div id="inspectTitle"><small>Component explorer</small><button id="leave">Exit  ×</button></div>
+<div id="inspectTitle"><small>Vehicle Explorer</small><button id="leave">Exit  ×</button></div>
+<select id="studioView" aria-label="Studio view"><option>Exterior</option><option>Interior</option><option>Engine</option><option>Mechanical</option><option>Exploded</option></select>
+<div class="pair"><button id="turn">Turntable</button><button id="lamps">Headlights</button></div>
 <select aria-label="Select component" id="part"></select>
-<output id="identity"></output><button id="structure">View bare shell</button>
+<output id="identity"></output><div id="spec"></div><button id="structure">View bare shell</button>
 <div id="actions"></div>
 <div class="pair"><button id="openAll">Open doors</button><button id="closeAll">Close all</button></div>
 <div class="pair"><button id="bonnet">Hood</button><button id="boot">Tailgate</button></div>
@@ -75,26 +78,102 @@ export function explorer(
   const before = { eye: V(), aim: V(), fov: 36 };
   const backdrop = group(scene);
   backdrop.visible = false;
-  const deck = mesh(
+
+  const floor = new Reflector(new T.PlaneGeometry(100, 100), {
+    textureWidth: 512,
+    textureHeight: 512,
+    color: 0x14171c,
+    multisample: 0,
+  });
+  floor.rotation.x = -Math.PI / 2;
+  floor.position.y = 0.084;
+  backdrop.add(floor);
+  const surface = mesh(
     backdrop,
-    new T.CylinderGeometry(3.96, 4, 0.084, 96),
+    new T.PlaneGeometry(100, 100),
     new T.MeshStandardMaterial({
-      color: 0x242a31,
-      metalness: 0.2,
-      roughness: 0.84,
+      color: 0x202329,
+      roughness: 0.69,
+      metalness: 0.14,
+      opacity: 0.87,
+      transparent: true,
     }),
     0,
-    0.043,
+    0.085,
   );
-  deck.receiveShadow = true;
-  for (const r of [3.41, 3.48])
-    mesh(
-      backdrop,
-      new T.TorusGeometry(r, 0.006, 4, 96),
-      steel,
-      0,
-      0.089,
-    ).rotation.x = Math.PI / 2;
+  surface.rotation.x = -Math.PI / 2;
+  surface.receiveShadow = true;
+  const pool = mesh(
+    backdrop,
+    new T.PlaneGeometry(100, 100),
+    new T.ShaderMaterial({
+      transparent: true,
+      depthWrite: false,
+      vertexShader:
+        "varying vec2 v;void main(){v=uv-.5;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}",
+      fragmentShader:
+        "varying vec2 v;void main(){float d=length(v*vec2(31.,67.));float a=1.-smoothstep(.45,1.,d);gl_FragColor=vec4(.031,.039,.051,min(1.,.82*a+smoothstep(.04,.21,length(v))));}",
+    }),
+    0,
+    0.086,
+  );
+  pool.renderOrder = 1;
+  pool.rotation.x = -Math.PI / 2;
+  const edge = new T.DirectionalLight(0xc0ddff, 3.3);
+  edge.position.set(-2, 3, -4);
+  backdrop.add(edge);
+  const bulbs = group(root.getObjectByName("BF")!);
+  for (const side of [-1, 1]) {
+    const lamp = new T.PointLight(0xe1f2ff, 1.7, 2.6);
+    lamp.position.set(2.29, 0.72, side * 0.55);
+    bulbs.add(lamp);
+    for (let j = 0; j < 5; j++)
+      box(
+        bulbs,
+        new T.MeshBasicMaterial({ color: 0xeeffff }),
+        2.196,
+        0.696,
+        side * (0.385 + j * 0.074),
+        0.014,
+        0.033,
+        0.056,
+      );
+  }
+  bulbs.visible = false;
+  let turning = false;
+  const preset = $<HTMLSelectElement>("#studioView");
+  $("#turn").onclick = () => {
+    $("#turn").setAttribute("aria-pressed", String((turning = !turning)));
+  };
+  $("#lamps").onclick = () => {
+    $("#lamps").setAttribute(
+      "aria-pressed",
+      String((bulbs.visible = !bulbs.visible)),
+    );
+  };
+  preset.onchange = () => {
+    if (held) return;
+    const n = preset.selectedIndex;
+    turning = false;
+    $("#turn").setAttribute("aria-pressed", "false");
+    root.rotation.y = 0;
+    if (bare) structure(false);
+    vehicle = new VehicleEntity(root.name, "Connected");
+    phases.fill(3);
+    spin.fill(0);
+    $("#closeAll").click();
+    if (n === 1) $("#openAll").click();
+    hood = n === 2 ? 1 : 0;
+    detail = n > 0 && n < 4;
+    explosion = n === 4 ? 0.85 : 0;
+    $<HTMLInputElement>("#explode").value = String(explosion * 100);
+    offset.fill(0);
+    if (n === 3) offset[1] = 1;
+    pose();
+    choose(["FR", "SFR", "ICE", "AXFR", "FR"][n]);
+    if (!detail) highlight(false);
+    frame();
+  };
   for (const [value, part] of parts) select.add(new Option(part.name, value));
   const closer = (el: T.Object3D | null): string | undefined =>
     el ? el.userData.key || closer(el.parent) : undefined;
@@ -210,6 +289,41 @@ export function explorer(
           : bare
             ? "Body in white"
             : "Installed";
+    const description = door
+      ? "Side access / stamped steel / closures / glass and latch"
+      : /^(W|AX)/.test(key)
+        ? "Road contact and braking / alloy and rubber / wheel fit / suspension"
+        : /^S(F|R)/.test(key)
+          ? "Occupant support / fabric and steel / trim / floor rails"
+          : key === "ICE"
+            ? "Drive torque / cast alloy / marriage / front axle"
+            : key === "IP"
+              ? "Driver controls / polymer / trim / steering column"
+              : /glass|windscreen|windshield/i.test(parts.get(key)!.name)
+                ? "Visibility / safety glass / glazing / seals"
+                : key === "HD"
+                  ? "Engine access / coated steel / closures / engine and fenders"
+                  : key === "TG"
+                    ? "Cargo access / coated steel / closures / rear glass"
+                    : key === "PAN"
+                      ? "Cabin support / steel / framing / seat rails"
+                      : "Body protection / coated metal / body shop / adjacent panels";
+    const inspection =
+      cycle.phase === "held" || cycle.phase === "repair"
+        ? "On hold"
+        : cycle.events.some((e) => e.eventType === "INSPECTION_COMPLETED")
+          ? "Line passed"
+          : "Pending";
+    $("#spec").replaceChildren(
+      ...[...description.split(" / "), inspection].map((v, i) => {
+        const row = document.createElement("div");
+        row.textContent =
+          ["Purpose", "Material", "Station", "Related", "Inspection"][i] +
+          "  /  " +
+          v;
+        return row;
+      }),
+    );
     $("#identity").textContent =
       vehicle.id +
       "-" +
@@ -409,7 +523,7 @@ export function explorer(
     frame();
   });
   function enter() {
-    if (active) return;
+    if (active || main.hidden) return;
     mode = d.mode;
     playing = cycle.running;
     active = true;
@@ -420,6 +534,9 @@ export function explorer(
     before.eye.copy(cam.position);
     before.aim.copy(d.controls.target);
     before.fov = cam.fov;
+    car.paint.color.set(
+      colors[$<HTMLSelectElement>("#paint").value as keyof typeof colors],
+    );
     vehicle = new VehicleEntity(root.name, "Connected");
     plant.visible = false;
     root.traverse((o) => {
@@ -436,10 +553,16 @@ export function explorer(
     detail = false;
     pose();
     choose("FR");
+    highlight(false);
     frame();
   }
   function leave() {
     if (!active) return;
+    turning = bulbs.visible = false;
+    root.rotation.y = 0;
+    preset.selectedIndex = 0;
+    $("#turn").setAttribute("aria-pressed", "false");
+    $("#lamps").setAttribute("aria-pressed", "false");
     held = undefined;
     if (bare) structure(false);
     hood = hatch = 0;
@@ -518,7 +641,7 @@ export function explorer(
       return active;
     },
     get moving() {
-      return flying || !!held;
+      return turning || flying || !!held;
     },
     get vehicle() {
       return vehicle;
@@ -527,6 +650,7 @@ export function explorer(
     enter,
     leave,
     update(dt: number) {
+      if (turning) root.rotation.y += dt * 0.23;
       if (held) {
         const { door, direction } = held;
         if (direction > 0 && !door.detached) {
@@ -564,6 +688,7 @@ export function explorer(
       }
     },
     dispose() {
+      floor.dispose();
       glow.forEach((m) => m.dispose());
     },
   };

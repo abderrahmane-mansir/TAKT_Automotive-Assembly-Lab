@@ -36,13 +36,7 @@ export function interfaceFor(c: Cycle, d: Director, canvas: HTMLCanvasElement) {
   range.parentElement!.querySelectorAll("time")[1].textContent = structural
     ? "03:12"
     : "01:36";
-  const selector = $<HTMLSelectElement>("#department");
-  selector.value = structural ? "body" : "assembly";
-  selector.onchange = () => {
-    const url = new URL(location.href);
-    url.searchParams.set("department", selector.value);
-    location.assign(url);
-  };
+  $("#lineHome").onclick = () => d.focus(0);
   const views = $<HTMLSelectElement>("#views");
   views.parentElement!.hidden = !structural;
   if (structural) {

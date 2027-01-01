@@ -2,6 +2,14 @@ import type { Object3D } from "three";
 import type { Cycle } from "./simulation";
 import { welds } from "./structurePlan";
 export interface MachineSample {
+  synthetic?: {
+    temperature: number;
+    vibration: number;
+    current: number;
+    risk: number;
+    anomaly: number;
+    alarm: boolean;
+  };
   machineId: string;
   vehicleId: string;
   operationId: string;

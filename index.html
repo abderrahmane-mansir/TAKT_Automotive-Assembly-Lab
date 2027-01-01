@@ -25,22 +25,22 @@
             /></svg
           ><b>TAKT</b>
         </div>
-        <small>Automotive assembly<br />Simulation / 0.4</small>
-        <select id="department" aria-label="Manufacturing department">
-          <option value="body">Full line</option>
-          <option value="assembly">Assembly</option></select
-        ><button id="explore" title="Component explorer (E)">Components</button>
+        <button id="lineHome">Full Line</button
+        ><button id="explore" title="Vehicle Explorer (E)">
+          Vehicle Explorer</button
+        ><button id="intel">Intelligence</button>
         <div id="stats" role="status"></div>
         <small id="mode"></small>
         <button
           id="settings"
           aria-expanded="false"
           aria-controls="tools"
-          title="Simulation tools"
+          title="Settings"
+          aria-label="Settings"
         ></button>
         <button id="full" title="Fullscreen (F)"></button>
       </header>
-      <button id="show" title="Play 38-second showcase (S)">
+      <button id="show" title="Play 40-second showcase (S)">
         &#9654; Showcase
       </button>
       <section>
@@ -58,11 +58,11 @@
             aria-label="Simulation time in seconds"
             type="range"
             min="0"
-            max="96"
+            max="192"
             step=".01"
-          /><time>01:36</time>
+          /><time>03:12</time>
           <button id="speed" title="Playback speed">1×</button
-          ><button id="tour" title="Cinematic tour (C)"></button>
+          ><button id="tour" title="Automatic line camera (C)"></button>
         </div>
       </footer>
       <address>
@@ -96,7 +96,8 @@
           >Quality<select id="quality">
             <option value="low">Performance</option>
 
-            <option value="medium">Balanced</option><option value="high">Ultra</option>
+            <option value="medium">Balanced</option>
+            <option value="high">Ultra</option>
           </select></label
         >
         <label

@@ -190,7 +190,8 @@ export function shop(scene: Part, debug: boolean) {
     return mover;
   });
   const doorTip = group(scene),
-    outer = doors[1].shell,
+    sampleDoor = doors.find((d) => d.node.name === "FR")!,
+    outer = sampleDoor.shell,
     outerHome = outer.parent!;
   const swing = group(scene),
     hemmers = sides.map((s) => {
@@ -417,7 +418,7 @@ export function shop(scene: Part, debug: boolean) {
     outer.rotation.set(0, 0, 0);
     if (t < 23.8) outer.position.set(-0.329, -0.638, -0.844);
     else outer.position.set(0, 0, 0);
-    doors[1].inner.position.z = -0.31 * (1 - e(22.8, 23.1));
+    sampleDoor.inner.position.z = -0.31 * (1 - e(22.8, 23.1));
     batches.forEach((keys, i) => {
       const attached = t >= installedAt[i];
       if (attached) attachBatch(i, installed);
@@ -452,9 +453,7 @@ export function shop(scene: Part, debug: boolean) {
     doors.forEach(
       (d, i) =>
         (d.pivot.rotation.y =
-          sides[i % 2] *
-          (i === 1 ? 0.84 : 0.32) *
-          pulse(76.9, 77.6, 78.2, 79.3)),
+          sides[i % 2] * 0.61 * pulse(76.9, 77.6, 78.2, 79.3)),
     );
     parts.get("HoodShell")!.rotation.z = 0.854 * pulse(84, 85, 86, 87);
     parts.get("TailgateShell")!.rotation.z = -0.4 * pulse(81, 82, 82.25, 83);

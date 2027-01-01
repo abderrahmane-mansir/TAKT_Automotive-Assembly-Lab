@@ -2,7 +2,7 @@
   box-sizing: border-box;
 }
 :root {
-  --gold: #ffb800;
+  --gold: #f5b400;
   --white: #f5f7fa;
   --grey: #9fa9b5;
   --green: #35e6a1;
@@ -12,7 +12,7 @@
 body {
   margin: 0;
   overflow: hidden;
-  background: #080a0d;
+  background: #050608;
   color: var(--white);
   font:
     14px Arial,
@@ -597,17 +597,6 @@ pre {
   }
 }
 
-#department {
-  margin-left: auto;
-  pointer-events: auto;
-  color: #f1f5fa;
-  background: #171e25;
-  border: 1px solid #ffffff22;
-  cursor: pointer;
-}
-#department + #explore {
-  margin-left: 0;
-}
 #tools [hidden] {
   display: none;
 }
@@ -627,11 +616,7 @@ pre {
   .brand {
     margin-right: 4px;
   }
-  #department {
-    width: 100px;
-    padding: 0 2px;
-    font-size: 11px;
-  }
+
   header b {
     font-size: 21px;
   }
@@ -708,5 +693,130 @@ pre {
 @media (max-height: 220px) {
   #show {
     display: none;
+  }
+}
+
+button,
+select,
+aside,
+#bench {
+  border-radius: 2px;
+}
+#lineHome {
+  margin-left: auto;
+  color: #f5b400;
+}
+#explore {
+  margin-left: 0;
+  color: #d5d9df;
+  border: none;
+  background: none;
+}
+button[aria-pressed="true"],
+#bench button[aria-pressed="true"] {
+  color: #f5b400;
+}
+#health {
+  position: fixed;
+  top: calc(5% + 103px);
+  width: min(255px, 92vw);
+  padding: 13px;
+  max-height: max(95px, calc(92vh - 220px));
+  font: 12px/1.45 Arial;
+  z-index: 3;
+}
+#health.demo {
+  top: 12%;
+  max-height: 80vh;
+  pointer-events: none;
+}
+#health.demo button,
+.inspecting #health {
+  display: none;
+}
+#health output,
+#health select {
+  display: block;
+  width: 100%;
+}
+#health svg {
+  display: block;
+  background: #202329;
+}
+#health strong,
+#health small {
+  color: #f5b400;
+}
+#health button {
+  min-height: 28px;
+  font-size: 11px;
+  background: #343941;
+  padding: 0 6px;
+  margin-top: 9px;
+}
+#health hr {
+  border: 0;
+  border-top: 1px solid #343941;
+}
+#spec {
+  color: #929aa3;
+  font: 11px/1.4 Arial;
+  margin: 5px;
+}
+@media (max-width: 900px) {
+  #stats {
+    display: none;
+  }
+  header {
+    gap: 3px;
+  }
+  header button {
+    padding: 0 4px;
+    font-size: 11px;
+  }
+  .brand {
+    margin-right: 0;
+  }
+}
+@media (max-width: 530px) {
+  header {
+    flex-wrap: wrap;
+  }
+  header .brand svg {
+    width: 20px;
+  }
+  #lineHome,
+  #intel,
+  #explore {
+    font-size: 10px;
+    padding: 0 2px;
+  }
+  #show {
+    top: 83px;
+  }
+  #health {
+    top: 129px;
+  }
+}
+#health button:disabled {
+  opacity: 0.45;
+}
+#health svg {
+  height: 44px;
+}
+#health p {
+  margin: 5px 0;
+}
+#health.demo {
+  max-height: 85vh;
+}
+@media (max-height: 450px) {
+  #health {
+    top: 60px;
+    max-height: calc(100vh - 160px);
+  }
+  #health.demo {
+    top: 4%;
+    max-height: 92vh;
   }
 }

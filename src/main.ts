@@ -10,7 +10,7 @@ import { warehouse } from "./factory";
 import { group } from "./parts";
 import { explorer } from "./explorer";
 import { studio } from "./studio";
-import { machinery, carriers } from "./line";
+import { intelligence } from "./intelligence";
 import { Cycle } from "./simulation";
 import { quality } from "./parts";
 import { Director } from "./director";
@@ -39,28 +39,25 @@ async function boot() {
   const cycle = new Cycle(),
     director = new Director(camera, renderer.domElement);
   await stage(2, "Assembling machinery…");
-  const structural = params.get("department") !== "assembly";
-  cycle.structural = director.structural = structural;
+  if (params.has("department")) {
+    const url = new URL(location.href);
+    url.searchParams.delete("department");
+    history.replaceState(null, "", url);
+  }
+  cycle.structural = director.structural = true;
   const plant = group(scene),
-    hall = warehouse(plant, undefined, structural);
+    hall = warehouse(plant, undefined, true);
   const structure = group(plant);
   serviceBay(hall.root, 0, -9.35);
-  const cell = structural ? shop(structure, dev && params.has("debug")) : null;
-  const run = cell
-    ? (c: Cycle) => cell.update(c.time)
-    : machinery(plant, dev && params.has("debug"));
-  if (structural) director.mode = "Tour";
+  const cell = shop(structure, dev && params.has("debug"));
+  director.mode = "Tour";
   await stage(3, "Preparing vehicle…");
   const reference = group(plant);
   reference.visible = false;
-  const cars = structural
-    ? { terminal: vehicle(reference), update: () => {} }
-    : carriers(plant, dev && params.has("debug"));
-  if (structural) {
-    cars.terminal.root.name = "TAKT-V00001";
-    cars.terminal.paint.color.set(0x16487c);
-  }
-  const line = cell ? production(plant, cell, cars.terminal) : null;
+  const cars = { terminal: vehicle(reference) };
+  cars.terminal.root.name = "TAKT-V00001";
+  cars.terminal.paint.color.set(0x12283f);
+  const line = production(plant, cell, cars.terminal);
   const telemetry = signals(plant, cycle);
   Object.assign(window, { taktMachines: telemetry.machines });
   const fine: import("three").Object3D[] = [];
@@ -79,6 +76,13 @@ async function boot() {
     director,
     renderer.domElement,
   );
+  const intel = await intelligence(
+    plant,
+    telemetry.machines,
+    cycle,
+    camera,
+    renderer.domElement,
+  );
   let roof = false;
   $("#roof").onclick = () => {
     roof = !roof;
@@ -87,12 +91,12 @@ async function boot() {
     $("#tools").hidden = true;
   };
   if (matchMedia("(prefers-reduced-motion: reduce)").matches) {
-    cycle.seek(structural ? 59 : 62);
+    cycle.seek(59);
     director.focus(innerWidth < 650 ? 1 : 0);
   }
   const monitor = $("body > pre");
   monitor.hidden = !params.has("perf");
-  const record = structural && params.has("record"),
+  const record = params.has("record"),
     film = $("#film");
   let reel = -1;
   const cap = record ? 1 : Math.min(devicePixelRatio, quality === 2 ? 2 : 1.25);
@@ -120,10 +124,6 @@ async function boot() {
 
   const main = $("main");
   function show(active: boolean) {
-    if (!line) {
-      if (active) location.assign("?showcase");
-      return;
-    }
     if (bench.active || cycle.locked) return;
     reel = active ? 0 : -1;
     film.hidden = !active;
@@ -164,7 +164,8 @@ async function boot() {
       !dirty &&
       !cycle.running &&
       !bench.moving &&
-      (reel < 0 || reel >= 38) &&
+      (bench.active || !intel.moving) &&
+      (reel < 0 || reel >= 40) &&
       fixed === undefined
     )
       return;
@@ -172,16 +173,15 @@ async function boot() {
     if (bench.active) bench.update(dt);
     else {
       if (reel >= 0) {
-        reel = fixed ?? Math.min(38, reel + dt);
+        reel = fixed ?? Math.min(40, reel + dt);
         const cut = cutAt(reel);
         director.station = cut.view === 0 ? 0 : 4;
         cycle.time = cut.time;
-        film.classList.toggle("credits", reel >= 35);
+        film.classList.toggle("credits", reel >= 36);
         compose(director, cycle.time, cut.view, cut.u);
       } else {
-        cycle.advance(dt);
+        if (!intel.servicing) cycle.advance(dt);
         if (
-          line &&
           cycle.time > 96 &&
           director.mode !== "Orbit" &&
           (director.mode !== "Focus" || director.station !== 0)
@@ -196,7 +196,7 @@ async function boot() {
         } else director.frame(cycle.time);
         ui.update();
       }
-      if (line) {
+      {
         line.update(cycle.time, ui.color());
         structure.visible = director.target.x < 25 || director.mode === "Orbit";
 
@@ -205,11 +205,9 @@ async function boot() {
           director.mode === "Orbit" ||
           director.station === 0;
         hall.root.visible = structure.visible;
-      } else {
-        cars.update(cycle, ui.color());
-        run(cycle);
       }
       telemetry.update();
+      intel.update(dt, reel);
       sun.position.x = 5 + director.controls.target.x;
       sun.target.position.x = director.controls.target.x;
 
@@ -230,6 +228,10 @@ async function boot() {
     if (camera.near !== near) {
       camera.near = near;
       camera.updateProjectionMatrix();
+    }
+    if (reel < 0 && !cycle.running && !bench.moving && ratio < cap) {
+      ratio = cap;
+      resize();
     }
     if (post) post.draw(scene);
     else renderer.render(scene, camera);
@@ -283,7 +285,7 @@ async function boot() {
         director,
         renderer,
         scene,
-        run,
+        intel,
         bench,
         hall,
         cars,

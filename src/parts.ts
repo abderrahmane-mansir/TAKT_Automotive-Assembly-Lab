@@ -7,7 +7,7 @@ export const quality = ["low", "medium", "high"].indexOf(
     : localStorage.getItem("quality") || "medium",
 );
 export const sides = [-1, 1],
-  gold = 0xffb800,
+  gold = 0xf5b400,
   steel = 0x8b939e,
   alu = 0xcdd3da,
   dark = 0x242a31,
@@ -40,7 +40,7 @@ export const finishes = {
   primer: standard(0xbec3c9, 0.09, 0.57),
   electrocoat: standard(0x4d5963, 0.32, 0.39),
   concrete: standard(0x404956, 0.08, 0.69),
-  fabric: standard(0x20426a, 0, 0.91),
+  fabric: standard(0x273a4c, 0, 0.91),
   brushed: standard(alu, 0.78, 0.35),
   machined: standard(steel, 0.85, 0.28),
   structure: standard(dark, 0.48, 0.49),
@@ -91,7 +91,7 @@ function finish(c: Finish) {
       c,
       c === gold
         ? new T.MeshPhysicalMaterial({
-            color: 0xffa400,
+            color: 0xf5b400,
             roughness: 0.32,
             metalness: 0.12,
             clearcoat: quality ? 0.22 : 0,
@@ -101,19 +101,23 @@ function finish(c: Finish) {
             [
               ink,
               0x214671,
-              0x20426a,
-              0x172c47,
+              0x273a4c,
+              0x19232e,
               0xe5a178,
               0xb66f48,
               0x80462e,
             ].includes(c)
               ? 0.06
               : 0.68,
-            [ink, 0x20426a, 0x172c47].includes(c) ? 0.77 : 0.34,
+            [ink, 0x273a4c, 0x19232e].includes(c) ? 0.77 : 0.34,
           ),
     );
   const m = materials.get(c)!;
-  if (c === 0x20426a || c === 0x172c47) {
+  if (
+    [
+      0x273a4c, 0x19232e, 0x57473d, 0x766152, 0x524339, 0x403831, 0x454e57,
+    ].includes(c)
+  ) {
     m.roughness = 0.92;
     m.metalness = 0;
   }

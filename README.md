@@ -1,93 +1,43 @@
-﻿# TAKT · Automotive Assembly Intelligence
+# TAKT 1.0 - Automotive Assembly Intelligence
 
-**V0.4 | Industrial realism and rendering**
+A 192-second interactive production line and a modular Vehicle Explorer by Abderrahmane MANSIR. The application runs locally in a WebGL 2 browser. All telemetry and fault scenarios are simulated.
 
-Press **S** or click **Showcase** for the 38-second cut. Click or press Escape to return. The default line runs for 3:12, continuing through immersion, robotic finishing, fit, tests and dispatch. The separate Assembly option retains the earlier training route. Performance uses adaptive resolution. Balanced adds antialiasing and shadows. Ultra adds higher resolution shadows, contact shading and a cinematic display pass where floating-point targets are available. Use `?perf` for renderer measurements and `?paths` for pedestrian routes and equipment boundaries. The integrated line exposes typed robot samples through `window.taktMachines`. Utilization is the scheduled fraction of elapsed simulation time. Velocities are sampled during playback.
+## Run
 
-The worker controller animates original GLB garment and anatomical meshes with procedural joint poses. Run `node workwear.mjs` to regenerate the asset. Spray visibility uses three body-local depth projections. Handling and coating remain visual approximations.
+Use Node 22.18+ or 24+ and npm. Run `npm ci` then `npm run dev`. Open the URL Vite prints. Run `npm run build` to produce a static site in `dist/` and `npm run preview` to test it over HTTP. Keep models.json and the assets folder with the build. Python is only required to retrain.
 
-For deterministic 1080p30 capture run the production preview on port 4173 and run `npm run record` with Playwright Chromium and FFmpeg available. Set FFMPEG to the encoder path if needed. The script writes TAKT-showcase.webm in the project root.
+- **Full Line** opens by default. Drag the timeline or use Settings to jump to a station. The old assembly link opens Full Line. Choose Performance, Balanced or Ultra in Settings. Changing quality reloads the page.
+- **Vehicle Explorer** pauses production. Use the studio presets, drag to orbit, pick a component or select it from the menu. The mechanical view separates the right front wheel. Exit returns to the line.
+- **Intelligence** overlays the factory. Choose Spot welding in Settings, select BIW 0 in the scene or menu and inject degradation. Watch synthetic vibration and temperature rise. Review the model outputs, then use Maintenance to suspend line progress and simulate a three-second service. The diagnostic clock can run while playback is paused.
+- **Showcase** plays one 40-second edit. Space toggles playback, E toggles Explorer, S toggles Showcase, F toggles fullscreen, and Escape exits a presentation. V follows the body, R resets the camera and H hides the interface.
+- For fixed-step recording, start the production preview on localhost port 4173, install Playwright Chromium with `npx playwright install chromium`, set FFMPEG to a VP9-capable executable if needed, then run `npm run record`. This renders 1,200 frames at 1920 x 1080 and 30 fps. The encoder refuses to overwrite TAKT-showcase.webm.
 
-An independent interactive automotive manufacturing study by Abderrahmane MANSIR. The warehouse, compact combustion vehicle and production data are illustrative. No automaker affiliation, proprietary plant layout, industrial validation or AI predictions are implied.
+## Synthetic telemetry and evaluation
 
-![Cutaway plant](docs/032a/01-factory-overview.jpg)
-
-## Start
-
-Use Node 22.18+ or Node 24+ with npm and a WebGL 2 browser. The development machine used Node 26.13.1.
-
-```sh
-npm install
-npm run dev
-```
-
-Open the address printed by Vite. Run a type-checked build and preview with the following commands.
+Use Python 3.11 in a virtual environment. From the project root run
 
 ```sh
-npm run build
-npm run preview
+python -m pip install -r ml/requirements.txt
+python ml/train.py
+npm run test:ml
 ```
 
-Serve the contents of `dist/` on any static HTTP host, including the Three.js license. The build uses relative paths. All visual assets are generated locally.
+Seed 731 generates 300 independent chronological robot runs with noise, transient spikes and variable wear. One sample represents one synthetic minute. A positive label means simulated failure within the next 10 minutes. Samples at or after failure and right-censored horizons are excluded. Runs 0-179 train the models, 180-239 select F1 thresholds, and 240-299 provide the untouched test set. The Isolation Forest fits negative training rows. Both forests use the same 11 raw features, including five-sample trailing changes. No future failure time or machine ID enters either model.
 
-## Build the body
+| Test on 4,745 samples | Precision | Recall | F1 | PR-AUC (AP) | False alarm rate | TN / FP / FN / TP |
+| --- | ---: | ---: | ---: | ---: | ---: | --- |
+| Vibration threshold | .615 | .697 | .653 | .701 | 2.95% | 4314 / 131 / 91 / 209 |
+| Isolation Forest | .404 | .480 | .439 | .387 | 4.77% | 4233 / 212 / 156 / 144 |
+| Random forest risk | .715 | .677 | .695 | .713 | 1.82% | 4364 / 81 / 97 / 203 |
 
-The first 96 seconds cover body construction. Press **V** to follow the body or use the camera menu to pause on a specific operation. Press **Space** to resume. Try the roof pickup at 54 s, weld at 62 s and initial door fit at 78 s. Press **0** for the overview. Use **1-4** then **L** to replay pressing, framing, roofing or closure fit and inspection. The same carrier continues into treatment. Restart to reset material stocks.
+See [full metrics](ml/metrics.json). The anomaly model scores unusual samples and performs worse than the vibration baseline for future failure. The classifier improves F1 modestly. These scores have no demonstrated real-world predictive validity.
 
-**E** opens an equipped reference vehicle in isolation. Leaving it restores the bare body. The department selector reloads the page and starts a separate study. The default line has its own integrated assembly stations.
+Training writes compact tree arrays and feature order to `public/models.json`. Browser traversal rounds input to float32 like scikit-learn. The parity test checks both outputs against 101 held-out Python vectors within 1e-10. `window.taktMachines` exposes joint motion, utilization, cycle and operation data. Synthetic readings use these inputs and an accelerated wear scenario. Sensor contributors are threshold-based inspection hints. The risk is an uncalibrated model estimate. Maintenance requires human input.
 
-[Review and recordings](docs/V0.3.2A_REVIEW.md) | [Body sequence](docs/BODY_IN_WHITE.md) | [Joining](docs/WELDING_SYSTEM.md)
+## Checks and limitations
 
-## Downstream assembly study
+Run `npm test` for unit tests. With Chromium installed and the dev server at localhost port 5173, run `npm run test:browser` and `node tests/timeline.mjs`. The tests exercise door ownership, seat envelopes, operator routes, coating paths, quality holds, Explorer restoration, fault recovery and responsive layout.
 
-Select the assembly department or append `?department=assembly` to the URL for the following walkthrough.
+The simulation follows one vehicle. KPI counts come from its inspection and exit events, scheduled machine operation intervals and accumulated service time. Seeking alone does not dispatch a vehicle. Replays retain session events. Worker rigs, fastening, electrical connections, liquid and tool contacts are authored approximations. Sampled geometry checks do not certify continuous collision clearance. Explorer uses a separate equipped instance of the same modular design so production can remain paused. Ultra and reflective studio rendering benefit from a dedicated GPU.
 
-A single equipped vehicle moves through a 96-second study. Press **V** for follow at 1x. **C** enters the accelerated tour at 2x. Use **Space** to resume if reduced motion paused the scene. For an operation replay, press the station number, then **L**. Drag to orbit without changing time. Select **V** to leave replay and follow the same unit. The tools menu also provides these controls.
-
-| Keys | Operation | Seconds |
-| --- | --- | --- |
-| 1 then L | Inbound gate and transfer | 0-16 |
-| 2 then L | Remove and reinstall front right door | 29-49 |
-| 3 then L | Four assisted wheel installations | 54-73 |
-| 4 then L | Human panel check and hood cycle | 78-90 |
-
-[Review footage and findings](docs/V0.3.1.1_REVIEW.md) | [Audit](docs/V0.3.1.1_AUDIT.md) | [Workers](docs/WORKER_SYSTEM.md) | [Ownership](docs/COMPONENT_LIFECYCLE.md)
-
-## Owner walkthrough
-
-1. Press **0** to frame the cutaway. Use the tools menu to show the roof or cut it away. Drag to orbit and scroll or pinch to zoom. Keys **1–4** focus the existing four production stations.
-2. Press **E** or select **Components**. The production carrier moves into an equipped technical preview. It temporarily seats staged wheels and returns the door to its hinge. Production pauses. Click a visible part or use the selector for hidden parts. **Detail view** reframes the selection. **Whole car** returns to the overall view.
-3. Open all four doors, then close them. Select one door, lower the window, pull the handle and try **Support & detach**. Watch the same part move onto a stand. Return it with **Return & attach**. The stage selector previews individual door states.
-4. Open **Hood**, select **Detail view** and switch between bare and equipped configurations. Open **Tailgate** to see the cargo floor. Select a wheel, separate it from the hub and turn the rotation slider. The caliper stays fixed.
-5. Drag **Explode** to separate assemblies along authored axes. Exit with **E**, **Escape** or **Exit**. Inspection edits are temporary and do not change production records.
-
-![Exploded vehicle](docs/shots/031-exploded.jpg)
-
-## Playback
-
-| Input | Action |
-| --- | --- |
-| Space | Pause or resume |
-| C | Toggle cinematic tour |
-| H | Hide or restore the factory interface |
-| F | Fullscreen if supported |
-| R | Reset current station camera |
-| Timeline | Pause and seek within the 96-second study |
-| Speed | 0.25x, 0.5x, 1x, 2x or 4x |
-
-Reduced-motion preference starts the simulation paused. For a clean tour enable cinematic playback, then use F and H. Double-click the clean view to restore the overlay.
-
-The tools menu includes paint finish, quality, synthetic fault injection and CSV export. Quality changes reload the scene and clear session history. A simulated fastening failure holds the unit at inspection until **Rework & retest**. Export includes released cycles and initial fastening readings. The visual gate represents surface inspection.
-
-## Verification
-
-- Run `npm test` for Node tests. With Chromium installed and Vite on port 5173, run `node tests/structure.mjs` for structural checks and stills. Add `--clips` with FFMPEG configured to regenerate the four sampled videos, then run `node tests/bodyClips.mjs` for a contact sheet.
-- Install the Chromium runtime with `npx playwright install chromium` if necessary. With the development server listening on port 5173, run `npm run test:browser` for component, reach, layout and production checks. Run `npm run qa` to capture the corrective milestone or `npm run qa -- --clips` to include sampled WebM sequences with FFMPEG configured and `node tests/portrait.mjs` to verify depth, picking and bare-shell visibility.
-- With the production preview listening on port 4173, run `node tests/preview.mjs` for quality preset and missing-WebGL checks.
-- Append `?debug` or `?perf` to the dev URL for robot diagnostics or rendering statistics.
-
-## Scope
-
-The separate training route starts pre-equipped. The integrated route compresses handling, coating and inspection into representative operations. Earlier review documents describe historical snapshots.
-
-[Owner review](docs/V0.3.1.1_REVIEW.md) · [Master checklist](docs/V0.3_MASTER_PLAN.md) · [Architecture](docs/ARCHITECTURE.md) · [Process](docs/MANUFACTURING.md) · [Assumptions](docs/ASSUMPTIONS.md) · [Performance](docs/PERFORMANCE.md) · [Known issues](docs/KNOWN_ISSUES.md) · [Credits](ASSET_CREDITS.md)
+The vehicle, equipment and workwear meshes are project assets. Studio Small 09 by Sergej Majboroda is a CC0 Poly Haven environment. Three.js and its addons are MIT licensed. See [asset credits](ASSET_CREDITS.md) and [license](THREE-LICENSE.txt).

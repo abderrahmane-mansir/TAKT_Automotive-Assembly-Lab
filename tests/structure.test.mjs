@@ -62,5 +62,10 @@ test("stationary clamps, quarter-speed pause and repeatable dimensional reports"
   assert.ok(measurements(96, "A", 0.01).every((m) => !m.pass));
   c.advance(140);
   assert.equal(c.events.length, 0);
+  assert.equal(c.running, true);
+  assert.equal(c.time, 97);
+  c.advance(380);
+  assert.equal(c.time, 192);
+  assert.equal(c.events.at(-1).eventType, "VEHICLE_EXITED");
   assert.equal(c.running, false);
 });

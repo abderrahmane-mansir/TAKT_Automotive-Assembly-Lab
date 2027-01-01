@@ -2,3 +2,6 @@
 dist/
 .qa/
 
+
+.venv/
+__pycache__/

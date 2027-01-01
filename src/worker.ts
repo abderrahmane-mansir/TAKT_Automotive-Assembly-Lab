@@ -30,8 +30,8 @@ export type Task =
   | "Release"
   | "Return"
   | "Wait";
-const navy = 0x20426a,
-  pants = 0x172c47;
+const navy = 0x273a4c,
+  pants = 0x19232e;
 const up = V(0, 1),
   ball = new T.SphereGeometry(1, 14, 10);
 function oval(
@@ -120,7 +120,7 @@ export function worker(parent: Part, index: number) {
   box(coat, alu, 0.1, 0.365, -0.14, 0.069, 0.077, 0.008);
   box(coat, 0x0786af, 0.1, 0.386, -0.146, 0.063, 0.021, 0.005);
   cyl(coat, skin, 0, 0.534, 0, 0.069, 0.134);
-  oval(coat, navy, 0, 0.478, 0, 0.236, 0.072, 0.146);
+  oval(coat, navy, 0, 0.478, 0, 0.212, 0.063, 0.123);
   cyl(coat, pants, 0, 0.532, 0, 0.098, 0.052);
   box(coat, navy, 0, 0.37, 0.122, 0.276, 0.147, 0.031, 0.014);
   box(coat, alu, 0, 0.407, 0.14, 0.203, 0.018, 0.009);
@@ -153,6 +153,7 @@ export function worker(parent: Part, index: number) {
     box(head, helmet, s * 0.052, 0.212, 0, 0.013, 0.022, 0.145, 0.006);
     box(head, alu, s * 0.113, 0.15, 0, 0.012, 0.016, 0.118);
   }
+  head.scale.set(0.88, 0.95, 0.91);
   bake(head);
   const limbs = sides.map((s) => {
     const arm = limb(root, false),
@@ -161,6 +162,19 @@ export function worker(parent: Part, index: number) {
       shoe = group(root);
     oval(hand, 0x454e57, 0, 0, 0, 0.046, 0.056, 0.059);
     oval(hand, ink, -s * 0.033, 0.021, -0.026, 0.023, 0.032, 0.034);
+    for (let digit = 0; digit < 4; digit++) {
+      const x = (digit - 1.5) * 0.018;
+      oval(
+        hand,
+        ink,
+        x,
+        -0.041,
+        -0.017,
+        0.011,
+        0.027 - Math.abs(x) * 0.2,
+        0.018,
+      );
+    }
     box(hand, helmet, 0, 0.02, 0.043, 0.049, 0.036, 0.012);
     if (index === 2 && s === 1) {
       box(hand, ink, 0, 0, -0.066, 0.089, 0.126, 0.096, 0.016);
@@ -168,6 +182,8 @@ export function worker(parent: Part, index: number) {
       cyl(hand, alu, 0, 0.014, -0.17, 0.014, 0.091, "z");
     }
     mesh(shoe, pattern("Boot"), ink);
+    for (let j = 0; j < 6; j++)
+      box(shoe, ink, 0, -0.099, 0.064 - j * 0.04, 0.127, 0.012, 0.027);
     for (let j = 0; j < 3; j++)
       box(
         shoe,

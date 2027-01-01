@@ -6,8 +6,9 @@ const browser = await chromium.launch({
 });
 try {
   const page = await browser.newPage({ reducedMotion: "reduce" });
-  for (const department of ["body", "assembly"]) {
-    await page.goto("http://localhost:5173/?department=" + department);
+  await page.addInitScript(() => localStorage.setItem("quality", "low"));
+  for (const department of ["body"]) {
+    await page.goto("http://localhost:5173/");
     await page.waitForSelector("[data-ready]", { timeout: 120000 });
     for (const [width, height] of [
       [1920, 1080],
