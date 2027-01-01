@@ -94,7 +94,7 @@ export async function intelligence(
       return states.some((s) => s.repair || (s.age && s.age < 8));
     },
     update(dt: number, reel: number) {
-      const demo = reel >= 32 && reel < 36;
+      const demo = reel >= 34 && reel < 38;
       panel.hidden =
         reel >= 0
           ? !demo
@@ -128,7 +128,7 @@ export async function intelligence(
           } else if (state.age) state.age = Math.min(8, state.age + dt);
         }
         const age =
-          reel < 0 ? state.age : demo && selected ? (reel - 32) * 2.7 : 0;
+          reel < 0 ? state.age : demo && selected ? (reel - 34) * 2.7 : 0;
         const wear =
           Math.min(1.5, age * 0.2) *
           (demo ? 1 : state.repair ? state.repair / 3 : 1);

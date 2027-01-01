@@ -1,3 +1,4 @@
+import { pbr } from "./surfaces";
 import { serviceBay } from "./services";
 import { finishes } from "./parts";
 import * as T from "three";
@@ -90,6 +91,71 @@ export function production(
   scene.add(body, skid);
   const hall = group(scene),
     fixed = group(hall);
+
+  // The near wall peels away for the external overview.
+  const nearWall = group(hall, 34, 0, 8.88);
+  nearWall.rotation.y = Math.PI;
+  const shutter = pbr("GalvanizedSteel", 0x63717b);
+  box(nearWall, 0x303943, 0, 3, 0, 36, 6, 0.16);
+  for (let i = -17; i <= 17; i++) {
+    box(nearWall, steel, i, 2.14, 0.1, 0.033, 4.28, 0.057);
+    box(nearWall, 0x7691a0, i + 0.5, 4.84, 0.12, 0.95, 1.07, 0.055);
+    if (i % 4 === 0) {
+      box(nearWall, steel, i, 2.96, 0.24, 0.24, 5.92, 0.204);
+      box(nearWall, gold, i, 0.647, 0.24, 0.268, 1.294, 0.251);
+      box(nearWall, strip, i + 1.75, 3.862, 0.18, 2.82, 0.091, 0.045);
+    }
+  }
+  for (const x of [-10, 2, 14]) {
+    box(nearWall, ink, x, 1.728, 0.147, 3.43, 3.456, 0.115);
+    for (let j = 0; j < 24; j++)
+      box(nearWall, shutter, x, 0.071 + j * 0.142, 0.217, 3.2, 0.135, 0.052);
+    for (const k of sides) {
+      box(nearWall, dark, x + k * 1.656, 1.716, 0.259, 0.141, 3.432, 0.16);
+      cyl(nearWall, gold, x + k * 1.52, 0.411, 0.619, 0.071, 0.822);
+    }
+    box(nearWall, steel, x, 3.55, 0.21, 3.49, 0.238, 0.373, 0.034);
+  }
+  bake(nearWall);
+  for (const k of sides) {
+    box(
+      fixed,
+      pbr("IndustrialEpoxy", 0x385655),
+      34,
+      0.002,
+      k * 5.873,
+      36,
+      0.005,
+      1.251,
+    );
+    box(fixed, 0xe3d4a0, 34, 0.006, k * 6.52, 36, 0.008, 0.04);
+    box(
+      fixed,
+      pbr("PerforatedMetal", 0x222932),
+      23.5,
+      0.007,
+      k * 3.03,
+      13,
+      0.012,
+      0.261,
+    );
+    for (let i = 0; i < 18; i++) {
+      box(fixed, steel, 17 + i * 0.748, 0.014, k * 3.03, 0.019, 0.008, 0.269);
+      if (i % 2 === 0)
+        box(fixed, alu, 17 + i * 2, 0.008, k * 5.887, 0.58, 0.007, 0.045);
+    }
+  }
+  for (let x = 18; x < 52; x += 4) {
+    box(fixed, steel, x, 5.8, 0, 0.136, 0.23, 17.5);
+    for (const k of sides) {
+      box(fixed, dark, x, 5.65, k * 7.97, 0.39, 0.11, 0.48);
+      box(fixed, steel, x, 5.38, k * 7.99, 0.089, 0.106, 1.63).rotation.x =
+        -k * 0.45;
+      box(fixed, steel, x, 5.507, k * 4.4, 0.034, 0.502, 0.034);
+      box(fixed, dark, x, 5.252, k * 4.4, 2.95, 0.115, 0.31);
+      box(fixed, strip, x, 5.185, k * 4.4, 2.77, 0.035, 0.235);
+    }
+  }
   const paint = coating(hall, body, metal);
   serviceBay(hall, 34, -8.88);
   box(fixed, finishes.concrete, 34, -0.09, 0, 36, 0.17, 18);
@@ -261,26 +327,42 @@ export function production(
     });
   }
   const rack = group(hall);
-  box(fixed, dark, 34.36, 0.15, 3.67, 4.36, 0.3, 1.7);
-  terminal(hall, 35.44, 3.28, "TRIM");
+  const podium = group(hall);
+  podium.name = "Trim platform";
+  box(podium, dark, 34, 0.14, 3.68, 1.84, 0.28, 1.72);
+  box(
+    podium,
+    pbr("DiamondPlateSteel", 0x637280),
+    34,
+    0.295,
+    3.68,
+    1.84,
+    0.03,
+    1.72,
+  );
+  for (const s of sides)
+    box(podium, gold, 34 + s * 0.887, 0.31, 3.69, 0.05, 0.003, 1.66);
+  bake(podium);
+  terminal(hall, 36.56, 3.28, "TRIM");
   const person = worker(hall, 1),
     hand = V(),
     leftHand = V(),
     walk = walkway(
       [
-        [35.97, 3.96],
+        [34.62, 3.96],
         [34.19, 3.96],
         [34.19, 2.97],
       ],
       [
-        [35.09, 3.04, 35.8, 3.53],
+        [36.25, 3.09, 36.87, 3.54],
+        [34.98, 1.16, 35.68, 4.02],
         [32, 0, 36, 2.59],
         [30, 0, 31, 4],
         [16.9, -1.9, 23, 1.9],
         [23.1, -4, 30, 4],
         [37.8, 2, 38.3, 2.5],
         [31, 4.52, 37, 4.6],
-        [32, 2.96, 33.04, 3.59],
+        [32.32, 1.16, 33.02, 4.02],
       ],
       hall,
     );
@@ -450,11 +532,52 @@ export function production(
   }
   // Underfloor and sill liners travel on the pan. Feed the instrument panel before glazing.
   const dash = trim.getObjectByName("IP")!;
-  deliver(dash, body, 146, 146.95, 0, 2.65, 0);
+  // Slide the instrument panel through the open windscreen before glazing.
+  deliver(dash, body, 148, 149.36, -0.08, 1.46, 0);
+  // Lower beside the vacant front door, cross the sill, then engage the tunnel.
+  const consolePod = trim.getObjectByName("CON")!;
+  const sling = group(hall);
+  for (const k of sides) {
+    const x = k < 0 ? -0.112 : 0.158,
+      y = k < 0 ? 0.572 : 0.523;
+    box(sling, steel, x, (0.89 + y) / 2, 0, 0.025, 0.89 - y, 0.023);
+    box(sling, ink, x, y, 0, 0.051, 0.026, 0.061);
+  }
+  box(sling, gold, 0, 0.884, 0, 0.35, 0.044, 0.065);
+  bake(sling);
+  const wire = cyl(hall, steel, 0, 0, 0, 0.012, 1);
+  const boom = box(hall, steel, 0, 0, 0, 0.045, 0.051, 1);
+  modules.push((t) => {
+    const cross = e(t, 146.58, 147.43);
+    const seat = e(t, 147.43, 147.95);
+    const parent = t >= 147.95 ? body : stock;
+    if (consolePod.parent !== parent) parent.add(consolePod);
+    const x = 34 + 0.206 * (1 - seat),
+      y = 0.63 + 1.58 * (1 - e(t, 146, 146.58)) + 0.16 * (1 - seat),
+      z = -1.31 * (1 - cross);
+    if (parent === body) consolePod.position.set(0, 0, 0);
+    else consolePod.position.set(x, y, z);
+    // Retract the gripper through the aperture ahead of seat installation.
+    const withdraw = e(t, 148.14, 148.86);
+    sling.position.set(
+      x + 0.019,
+      y + 0.167 * e(t, 147.96, 148.14) + 1.573 * e(t, 148.86, 149.43),
+      z - 1.31 * withdraw,
+    );
+    const hook = sling.position.y + 0.9;
+    wire.position.set(sling.position.x, (5.25 + hook) / 2, -1.44);
+    boom.position.set(sling.position.x, hook, (sling.position.z - 1.44) / 2);
+    boom.scale.z = 1.46 + sling.position.z;
+    wire.scale.y = 5.25 - hook;
+  });
+  parts.get("RoofPanel")!.add(trim.getObjectByName("Headliner")!);
   parts.get("FloorPan")!.add(trim);
   deliver(ref.mechanical.clone(), body, 152, 155, 0, -1.48, 0);
-  for (const w of ref.wheels)
-    deliver(w.suspension.clone(), body, 152, 155, 0, -1.48, 0);
+  const rotors = ref.wheels.map((w) => {
+    const axle = w.suspension.clone();
+    deliver(axle, body, 152, 155, 0, -1.48, 0);
+    return axle.getObjectByName("Hub rotor")!;
+  });
   const front = ref.glass.frontGlass.clone(),
     rear = ref.glass.rearGlass.clone();
   deliver(front, body, 154, 157, 0, 2.91, 0);
@@ -483,8 +606,8 @@ export function production(
     return { base, s, tire };
   });
   const lift = group(hall, 34);
-  box(lift, ink, 0, 0.72, 0, 3.95, 0.15, 1.41);
-  box(lift, gold, 0, 0.6, 0, 3.7, 0.11, 1.32);
+  box(lift, ink, 0, 0.637, 0, 3.95, 0.086, 1.41);
+  box(lift, gold, 0, 0.543, 0, 3.7, 0.11, 1.32);
 
   for (const s of sides) {
     box(rack, steel, 34 + s * 2.45, 2.68, -1.82, 0.105, 5.36, 0.13);
@@ -506,7 +629,8 @@ export function production(
   box(fixed, steel, 34, 5.32, 0, 5.22, 0.11, 5.02);
   for (const s of sides) {
     box(fixed, steel, 34, 5.29, s * 2.32, 5.2, 0.14, 0.12);
-    box(fixed, dark, 34, 0.041, s * 3.35, 4.28, 0.075, 0.58);
+    for (const x of [32.675, 35.325])
+      box(fixed, dark, x, 0.018, s * 3.35, 0.76, 0.035, 0.58);
   }
   const lights = group(hall),
     gauge = group(hall),
@@ -641,23 +765,20 @@ export function production(
     }
 
     lift.position.y = -1.48 * (1 - span(t, 152, 155, 156, 157));
-    const progress = span(t, 144, 146.6, 151.95, 154),
-      pt = walk(progress),
-      reach = span(t, 146.5, 147.3, 151.25, 151.95);
+    const motion = walk.journey(t, 143.5, 146.35, 151.95, 155.15),
+      reach = span(t, 146.3, 146.94, 151.42, 151.95);
     person.pose(
       t,
       reach
-        ? t < 151.22
-          ? "OperateTool"
-          : "Inspect"
-        : progress
-          ? "Walk"
+        ? "OperateTool"
+        : motion.stride
+          ? motion.back
+            ? "Return"
+            : "Walk"
           : "Wait",
-      pt.x,
-      pt.z,
-      35.97 - pt.x + 3.96 - pt.z,
-      Math.abs(Math.sin(Math.PI * progress * 2)),
-      1.5 * (e(progress, 0, 0.1) - e(progress, 0.42, 0.56)),
+      motion.pos.x,
+      motion.pos.z,
+      motion,
       0.35 * reach,
       reach,
       hand.set(34.35, 1.46, 2.53),
@@ -668,7 +789,8 @@ export function production(
         s *
         2.54 *
         (1 - span(t, i < 2 ? 158 : 160, i < 2 ? 161 : 163, 163, 164));
-      tire.rotation.z = -12 * e(t, 175, 178) - 21 * e(t, 185, 191);
+      rotors[i].rotation.z = tire.rotation.z =
+        -12 * e(t, 175, 178) - Math.max(0, x - 34) / 0.337;
     });
     drums.forEach((d) => (d.rotation.z = 24 * e(t, 175, 178)));
     status.visible = t >= 172 && t <= 185 && Math.sin(10 * t) > 0.1;
@@ -676,5 +798,16 @@ export function production(
     lightsOn.visible = twin.visible = t >= 173 && t < 174.5;
     gauge.position.y = -1.36 * (1 - span(t, 175, 176, 177, 178));
   }
-  return { update, hall, paint, person, tires, stations, seats };
+  return {
+    update,
+    hall,
+    nearWall,
+    consolePod,
+    sling,
+    paint,
+    person,
+    tires,
+    stations,
+    seats,
+  };
 }

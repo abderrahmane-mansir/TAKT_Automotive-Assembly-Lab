@@ -1,3 +1,4 @@
+import { surface } from "./surfaces";
 import { finishes } from "./parts";
 import { walkway } from "./walkway";
 import * as T from "three";
@@ -38,7 +39,7 @@ export function shop(scene: Part, debug: boolean) {
   const id = vehicleId(1),
     body = group(scene),
     registry = new Registry(),
-    metal = finishes.automotive();
+    metal = surface(finishes.automotive(), "AutomotivePaint");
   body.name = id;
   const parts = new Map<string, T.Group>(),
     fixed = group(scene),
@@ -240,7 +241,7 @@ export function shop(scene: Part, debug: boolean) {
   box(fixed, dark, 10.18, 0.154, 1.992, 1.024, 0.307, 1.645);
   // Dished pallet saddles bridge the roller crowns under stored parts.
   for (const s of sides) {
-    box(fixed, steel, -13.25, 0.981, -6 + s * 0.443, 1.78, 0.096, 0.081);
+    box(fixed, steel, -13.25, 0.967, -6 + s * 0.36, 1.78, 0.068, 0.081);
     box(fixed, gold, -1.605, 0.968, -6 + s * 0.506, 1.295, 0.071, 0.076);
     box(fixed, steel, 7.57, 0.972, -6 + s * 0.514, 0.97, 0.08, 0.084);
     box(fixed, dark, 6 + s * 0.55, 0.057, 0, 0.134, 0.111, 6.913);
@@ -474,43 +475,44 @@ export function shop(scene: Part, debug: boolean) {
     body.userData.inspection = checks;
     body.userData.stage = stageAt(t);
     [
-      [-12, -4.38, 1, 24],
-      [4.27, 3, 18, 25],
-    ].forEach(([x, z, a, b], i) => {
-      const reach = pulse(a, a + 0.8, b - 0.76, b);
+      [-12, -4.38, 0],
+      [4.27, 3, 18],
+    ].forEach(([x, z, a], i) => {
+      const u = t - a;
+      const reach =
+        u >= 0 && u < (i ? 8 : 24)
+          ? ease(u % 8, 0, 0.6) - ease(u % 8, 1.1, 1.75)
+          : 0;
       people[i].pose(
         t,
         reach ? "OperateTool" : "Wait",
         x - 0.18,
         z + 0.716,
-        0,
-        0,
-        0,
-        0.38 * reach,
+        null,
+        0.52 * reach,
         reach,
-        hand.set(x + 0.16, 1.12, z + 0.293),
+        hand.set(x + 0.065, 1.106, z + 0.319),
       );
     });
-    const step = pulse(86.6, 87.8, 89.35, 90.52),
-      contact = pulse(87.4, 88, 89.1, 89.65);
-    const tap = pulse(90.5, 91, 91.5, 92);
+    const motion = path.journey(t, 84.55, 87.48, 89.68, 93.25);
+    const contact = pulse(87.49, 88.04, 89.12, 89.67),
+      tap = pulse(93.25, 93.75, 94.12, 94.67);
     hand.set(10.36, 1.384, 1.105);
-    if (tap) hand.set(9.94, 1.118, 2.48);
-    const foot = path(step);
+    if (tap) hand.set(9.94, 1.22, 2.654);
     people[2].pose(
       t,
       contact
         ? "Inspect"
         : tap
           ? "OperateTool"
-          : step
-            ? "Walk"
+          : motion.stride
+            ? motion.back
+              ? "Return"
+              : "Walk"
             : "LookAtTarget",
-      foot.x,
-      foot.z,
-      foot.x - 9.98 + 2.9 - foot.z,
-      Math.abs(Math.sin(Math.PI * step)),
-      0.39 * tap - 1.45 * (ease(step, 0, 0.1) - ease(step, 0.4, 0.58)),
+      motion.pos.x,
+      motion.pos.z,
+      motion,
       0.55 * (contact + tap),
       contact + tap,
       hand,

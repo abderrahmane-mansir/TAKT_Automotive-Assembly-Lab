@@ -1,3 +1,5 @@
+import { pattern } from "./assets";
+import { surface, pbr } from "./surfaces";
 import { finishes } from "./parts";
 import * as T from "three";
 import {
@@ -21,7 +23,14 @@ import {
   type Part,
 } from "./parts";
 import { ease } from "./simulation";
-export const colors = { Silver: 0x99a5b6, Midnight: 0x12283f, Pearl: 0xe6e4dc };
+export const colors = {
+  Silver: 0x99a5b6,
+  Midnight: 0x193754,
+  Pearl: 0xe6e4dc,
+  Graphite: 0x181c20,
+  Deep: 0x661428,
+  Industrial: 0x817a6f,
+};
 const glazing = finishes.glass,
   rubber = finishes.rubber;
 const mix = T.MathUtils.lerp;
@@ -33,6 +42,11 @@ function panel(
   m: number,
   sample: (u: number, v: number) => number[],
 ) {
+  // Keep panel boundaries intact and thin out the interior tessellation on Performance.
+  if (quality === 0) {
+    if (n > 14) n = Math.ceil(n * 0.63);
+    if (m > 10) m = Math.ceil(m * 0.63);
+  }
   const points: number[] = [],
     indices: number[] = [];
   for (let i = 0; i <= n; i++)
@@ -48,24 +62,29 @@ function panel(
   g.computeVertexNormals();
   mesh(p, g, c);
 }
+// Common longitudinal rails for the independent closures and wing skins.
+const endX = 1.907;
 const width = (x: number) =>
-  0.897 +
-  0.016 * Math.cos(4.6 * (x - 1.34)) -
-  0.117 * ease(Math.abs(x), 1.79, 2.24);
+  0.899 +
+  0.034 * Math.exp(-(((Math.abs(x) - 1.32) / 0.53) ** 2)) -
+  0.032 * ease(Math.abs(x), 1.51, 1.95);
 const belt = (x: number) =>
-  0.965 - 0.043 * x - 0.098 * ease(x, 1.24, 2.24) - 0.086 * ease(-x, 1.75, 2.2);
+  1.005 -
+  0.036 * x -
+  0.121 * ease(x, 1.16, 2.28) -
+  0.109 * ease(-x, 1.52, 2.28);
 const bottom = (x: number) => {
   const d = Math.abs(Math.abs(x) - 1.325);
   return d < 0.386
     ? 0.337 + Math.sqrt(0.386 ** 2 - d * d)
-    : 0.174 + 0.08 * ease(Math.abs(x), 1.68, 2.18);
+    : 0.184 + 0.041 * ease(Math.abs(x), 1.67, 1.91);
 };
 export const roof = (x: number) =>
-  1.478 -
-  0.055 * (x + 0.45) ** 2 -
+  1.509 -
+  0.062 * (x + 0.51) ** 2 -
   0.374 * ease(x, 0.02, 1.12) -
   0.32 * ease(-x, 1.05, 1.95);
-const rim = (x: number) => 0.65 + 0.108 * Math.max(0, 1.4 - roof(x));
+const rim = (x: number) => 0.681 + 0.108 * Math.max(0, 1.4 - roof(x));
 
 import { positions, doorStages, DoorState } from "./manufacturing";
 
@@ -87,21 +106,44 @@ export class Registry {
     return node;
   }
 }
-const flank = (x: number, v: number, s: number) => [
-  x,
-  mix(bottom(x), belt(x), v),
-  s *
-    (width(x) -
-      0.046 * (1 - v) ** 3 +
-      0.013 * Math.sin(v * 4.9) +
-      0.011 * Math.exp(-((v - 0.79) ** 2) / 0.004) -
-      0.009 * Math.exp(-((v - 0.26) ** 2) / 0.002) -
-      0.033 * v ** 12),
-];
+const flank = (x: number, v: number, s: number) => {
+  const y = mix(bottom(x), belt(x), v);
+  const contour =
+    0.016 * Math.exp(-(((y - belt(x) + 0.132) / 0.061) ** 2)) -
+    0.018 * Math.exp(-(((y - 0.344 - 0.028 * x) / 0.073) ** 2));
+  const z =
+    width(x) -
+    0.045 * (1 - v) ** 3 +
+    0.012 * Math.sin(Math.PI * v) +
+    contour * Math.sqrt(Math.max(0, Math.sin(Math.PI * v))) -
+    0.045 * v ** 7;
+  return [x, y, s * z];
+};
+function crown(w: number, k: number) {
+  return belt(k * endX) + 0.045 * (1 - w ** 4) - 0.01 * (1 - w * w);
+}
+function brow(w: number) {
+  return 2.205 - 0.098 * w * w - 0.2 * w ** 8;
+}
+function facePoint(k: number, w: number, v: number, lift = 0) {
+  const x =
+    brow(w) +
+    (0.018 * Math.sin(v * Math.PI) - 0.036 * (1 - v) ** 5) * (1 - w ** 4);
+  const [_, y, z] = flank(k * endX, v, 1);
+  return [
+    k * (x + lift * (1 - 0.76 * w ** 6)),
+    y + v * (crown(w, k) - belt(k * endX)),
+    w * (z + lift * w ** 4),
+  ];
+}
 const side = (x: number, v: number, s: number) => [
   x,
-  mix(belt(x), roof(x) - 0.04, v),
-  s * mix(width(x) - 0.033, rim(x), v ** 1.32),
+  mix(
+    mix(belt(x), roof(x) - 0.04, v),
+    mix(belt(0.99), roof(0.15) - 0.04, v),
+    ease(x + 0.78 * v, 0.01, 0.88),
+  ),
+  s * mix(width(x) - 0.045, rim(x), v ** 1.32),
 ];
 const curve = (fn: (t: number) => number[], n = 10) =>
   Array.from({ length: n + 1 }, (_, i) => fn(i / n));
@@ -248,39 +290,95 @@ export function door(
       curve((u) => frame(u, 1)),
     );
     const hx = a + 0.163;
+    const grip = flank(hx, 1 - 0.115 / (belt(hx) - bottom(hx)), s);
+    box(handle, ink, hx, grip[1], grip[2], 0.206, 0.039, 0.012, 0.006);
+    for (const q of [0, 1]) {
+      const t = (q === 0 && front) || (q === 1 && !front);
+      panel(equipment, ink, 3, 24, (u, v) => {
+        const point = frame(
+          q + (q === 0 ? 1 : -1) * u * (t ? 0.052 : 0.019),
+          v,
+        );
+        point[2] += s * 0.019;
+        return point;
+      });
+    }
+    tube(
+      equipment,
+      steel,
+      0.006,
+      curve((u) => {
+        const a = frame(u, 0);
+        a[2] += s * 0.016;
+        return a;
+      }),
+    );
+    for (let j = 0; j < 4; j++)
+      box(
+        equipment,
+        steel,
+        x + j * 0.026,
+        0.632,
+        s * 0.688,
+        0.019,
+        0.011,
+        0.036,
+        0.003,
+      );
+    cyl(
+      equipment,
+      pbr("PerforatedMetal", 0x24292c),
+      b - 0.177,
+      0.439,
+      s * 0.667,
+      0.068,
+      0.007,
+      "z",
+      32,
+    );
+
     box(
       handle,
       alu,
       hx,
-      belt(hx) - 0.098,
-      s * (width(hx) + 0.007),
+      grip[1],
+      grip[2] + s * 0.009,
       0.166,
-      0.031,
-      0.039,
-      0.014,
+      0.021,
+      0.019,
+      0.004,
     );
     box(latch, alu, a, 0.741, s * 0.823, 0.021, 0.067, 0.051, 0.006);
     if (front) {
       box(equipment, ink, 0.697, 1, s * 0.891, 0.098, 0.065, 0.196, 0.026);
-      mesh(
+      const mirror = (u: number, v: number) => {
+        const a = 2 * Math.PI * u,
+          b = Math.PI * 0.5 * v;
+        return [
+          0.615 + 0.148 * Math.sin(b) + 0.021 * Math.cos(a),
+          1.05 + 0.064 * Math.sin(a) * Math.cos(b),
+          s * (1.002 + 0.139 * Math.cos(a) * Math.cos(b)),
+        ];
+      };
+      panel(equipment, paint, 40, 12, mirror);
+      const glass = pbr("MachinedSteel", 0xd5d9df);
+      panel(equipment, glass, 40, 4, (u, v) => {
+        const [x, y, z] = mirror(u, 0);
+        return [mix(x, 0.616, v), mix(y, 1.05, v), mix(z, s * 1.002, v)];
+      });
+      tube(
         equipment,
-        new T.SphereGeometry(1, 20, 12),
-        paint,
-        0.693,
-        1.046,
-        s * 0.998,
-      ).scale.set(0.092, 0.064, 0.124);
-      box(equipment, strip, 0.773, 1.04, s * 1.012, 0.012, 0.01, 0.132, 0.004);
-      box(
+        ink,
+        0.009,
+        curve((u) => mirror(u, 0), 40),
+        40,
+      );
+      tube(
         equipment,
-        glazing,
-        0.617,
-        1.049,
-        s * 0.998,
-        0.014,
-        0.07,
-        0.155,
-        0.007,
+        strip,
+        0.005,
+        curve((v) => mirror(0.548 + 0.44 * v, 0.32), 24),
+        24,
       );
     }
   }
@@ -364,14 +462,14 @@ export function frame(
     const flankPart = part(sideName + "BodySide"),
       fender = part("Front" + sideName + "Fender");
     for (const [a, b] of [
-      [-2.16, -0.935],
-      [0.893, 2.16],
+      [-endX, -0.935],
+      [0.893, endX],
     ])
       panel(
         a < 0 ? flankPart : fender,
         paint,
-        Math.ceil(((b - a) * steps) / 4),
-        12,
+        Math.ceil(((b - a) * steps) / 2),
+        28,
         (u, v) => flank(mix(a, b, u), v, s),
       );
     p = flankPart;
@@ -385,6 +483,12 @@ export function frame(
     for (const x of [-0.929, -0.23, 0.887]) {
       p = part(sideName + (x < -0.5 ? "C" : x < 0 ? "B" : "A") + "Pillar");
       box(p, paint, x, 0.579, s * 0.754, 0.065, 0.724, 0.119, 0.026);
+      const upper = side(x, 0, s);
+      tube(p, split ? paint : ink, 0.036, [
+        [x, 0.878, s * 0.754],
+        [x, 0.933, s * 0.792],
+        upper,
+      ]);
       box(p, ink, x, 0.612, s * 0.804, 0.029, 0.701, 0.032);
     }
     tube(
@@ -412,14 +516,19 @@ export function frame(
       curve((v) => side(mix(-1.36, 0.15, v), 1, s)),
     );
     p = part(sideName + "Rocker");
-    box(p, paint, 0, 0.204, s * 0.811, 1.88, 0.084, 0.126, 0.038);
+    box(p, ink, 0, 0.204, s * 0.851, 1.91, 0.099, 0.133, 0.011);
     box(p, ink, 0, 0.186, s * 0.872, 1.879, 0.049, 0.041, 0.018);
-    box(p, steel, 0, 0.216, s * 0.891, 1.83, 0.016, 0.014);
+    box(p, steel, 0, 0.216, s * 0.918, 1.83, 0.009, 0.006);
     for (const x of [-1.325, 1.325]) {
       p = x < 0 ? flankPart : fender;
-      panel(p, ink, 32, 2, (u, v) => [
-        x + 0.38 * Math.cos(Math.PI * u) * v,
-        0.337 + 0.38 * Math.sin(Math.PI * u) * v,
+      panel(p, ink, 16, 3, (u, v) => [
+        x - 0.384 + 0.768 * u,
+        0.337 + 0.42 * v,
+        s * 0.659,
+      ]);
+      panel(p, ink, 12, 2, (u, v) => [
+        x - 0.38 + 0.76 * u,
+        0.181 + 0.156 * v,
         s * 0.647,
       ]);
       const lip = (u: number, r: number) => {
@@ -427,7 +536,30 @@ export function frame(
           X = x + r * Math.cos(a);
         return [X, 0.337 + r * Math.sin(a), s * (width(X) + 0.005)];
       };
-      panel(p, paint, 32, 3, (u, v) => lip(u, 0.38 + 0.034 * v));
+      panel(p, ink, 52, 6, (u, v) => {
+        const [X, Y, Z] = lip(u, 0.376 + 0.042 * v);
+        return [X, Y, Z + s * (0.012 * Math.sin(Math.PI * v) + 0.007)];
+      });
+      panel(p, paint, 52, 4, (u, v) => {
+        const [X, Y, Z] = lip(u, 0.418 + 0.034 * v);
+        return [X, Y, Z + s * (0.007 - 0.016 * v)];
+      });
+      if (x < 0 && s > 0)
+        tube(
+          p,
+          ink,
+          0.003,
+          curve((u) => {
+            const X = -1.467 + 0.084 * Math.cos(2 * Math.PI * u);
+            return flank(X, 0.71 + 0.22 * Math.sin(2 * Math.PI * u), s);
+          }, 40),
+          40,
+        );
+      panel(p, ink, 48, 2, (u, v) => {
+        const [X, Y, Z] = lip(u, 0.375);
+        return [X, Y, s * (0.53 + 0.402 * v)];
+      });
+
       panel(p, dark, 32, 1, (u, v) => {
         const [X, Y, Z] = lip(u, 0.38);
         return [X, Y, Z - s * 0.235 * v];
@@ -445,41 +577,33 @@ export function frame(
   box(part("Firewall"), paint, 0.937, 0.565, 0, 0.059, 0.626, 1.336, 0.028);
   p = part("RearBodyStructure");
   box(p, paint, -1.61, 0.34, 0, 0.993, 0.071, 1.28, 0.032);
-  box(p, paint, -2.119, 0.438, 0, 0.078, 0.252, 1.49, 0.032);
+  box(p, paint, -1.998, 0.438, 0, 0.078, 0.252, 1.49, 0.032);
   for (const s of sides) {
     box(
       part("FrontLongitudinalMembers"),
       paint,
       1.554,
       0.68,
-      s * 0.611,
-      1.205,
+      s * 0.592,
+      1.002,
       0.115,
       0.089,
       0.036,
     );
-    box(p, paint, -2.086, 0.729, s * 0.669, 0.117, 0.55, 0.186, 0.041);
-    box(p, paint, -1.948, 0.991, s * 0.724, 0.361, 0.073, 0.113, 0.033);
+    box(p, paint, -1.937, 0.729, s * 0.669, 0.117, 0.55, 0.186, 0.041);
+    box(p, paint, -1.78, 0.939, s * 0.724, 0.361, 0.073, 0.113, 0.033);
   }
   if (split) {
     const face = part("FrontCrossMember");
     for (const k of sides) {
-      box(face, paint, 2.085, 0.591, k * 0.704, 0.136, 0.401, 0.124, 0.027);
-      box(face, paint, 2.108, 0.753, k * 0.474, 0.082, 0.068, 0.485, 0.021);
+      box(face, paint, 1.947, 0.591, k * 0.704, 0.136, 0.401, 0.124, 0.027);
+      box(face, paint, 2.003, 0.753, k * 0.474, 0.082, 0.068, 0.485, 0.021);
       box(face, paint, 2.115, 0.558, k * 0.271, 0.072, 0.414, 0.061, 0.021);
     }
-    box(face, paint, 2.094, 0.725, 0, 0.089, 0.052, 1.385);
+    box(face, paint, 1.967, 0.725, 0, 0.089, 0.052, 1.385);
     return;
   }
-  panel(part("FrontCrossMember"), paint, 16, 8, (u, v) => [
-    2.16,
-    mix(bottom(2.16), belt(2.16), v),
-    (2 * u - 1) *
-      (width(2.16) -
-        0.046 * (1 - v) ** 3 +
-        0.009 * Math.sin(v * 6) -
-        0.033 * v ** 12),
-  ]);
+  box(part("FrontCrossMember"), dark, 2.017, 0.505, 0, 0.081, 0.228, 1.32);
 }
 export function closures(
   parent: Part,
@@ -499,29 +623,38 @@ export function closures(
       s > 0 ? "HD" : "TG",
       s > 0 ? "Hood" : "Tailgate",
       V(s * 1.14, 0.72, 0),
-      V(s > 0 ? edge : top, s > 0 ? 0.934 : 1.391, 0),
+      V(s > 0 ? edge : top, s > 0 ? belt(edge) : roof(top) - 0.04, 0),
     );
     const local = group(cover, -cover.position.x, -cover.position.y);
     const panelRoot = group(local);
     if (s < 0 && equipped) local.add(rearGlass);
-    panel(panelRoot, paint, 34, 38, (u, v) => {
-      const x = mix(edge, s * 2.156, u),
-        w = v * 2 - 1;
-      return [
-        x,
-        belt(x) +
-          0.048 * (1 - w ** 4) +
-          0.021 * Math.sin(u * Math.PI) * (1 - w * w) +
-          0.012 * Math.exp(-((Math.abs(w) - 0.72) ** 2) / 0.002),
-        w * (width(x) - 0.04),
-      ];
+    const deck = (u: number, w: number) => {
+      const sideX = mix(edge, s * endX, u);
+      const t = Math.sin(Math.PI * u);
+      const y =
+        belt(sideX) +
+        (0.045 - 0.01 * u) * (1 - w ** 4) +
+        t *
+          (0.014 * (1 - w * w) +
+            0.012 * Math.exp(-(((Math.abs(w) - 0.67) / 0.05) ** 2))) +
+        0.01 * u * (w * w - w ** 4);
+      return [mix(edge, s * brow(w), u), y, w * (width(sideX) - 0.045)];
+    };
+    panel(panelRoot, paint, 46, 72, (u, v) => deck(u, 2 * v - 1));
+    tube(
+      panelRoot,
+      ink,
+      0.004,
+      curve((v) => deck(1, v * 2 - 1), 64),
+      64,
+    );
+    panel(panelRoot, ink, 64, 1, (u, v) => {
+      const [x, y, z] = deck(1, 2 * u - 1);
+      return [x - s * 0.004 * v, y - 0.024 * v, z];
     });
     for (const k of sides) {
-      const line = curve((u) => {
-        const x = mix(edge, s * 2.15, u);
-        return [x, belt(x), k * (width(x) - 0.033)];
-      });
-      tube(panelRoot, ink, 0.007, line);
+      const line = curve((u) => deck(u, k), 28);
+      tube(panelRoot, ink, 0.004, line, 28);
       tube(
         panelRoot,
         paint,
@@ -554,10 +687,7 @@ export function closures(
         );
     }
     if (s < 0) {
-      box(panelRoot, paint, -2.124, 0.769, 0, 0.091, 0.455, 1.193, 0.042);
-      box(panelRoot, ink, -1.396, 1.391, 0, 0.174, 0.041, 1.319, 0.018);
-      box(panelRoot, steel, -2.175, 0.796, 0, 0.236, 0.026, 0.031, 0.011);
-      box(panelRoot, dark, -2.176, 0.666, 0, 0.018, 0.108, 0.465);
+      box(panelRoot, ink, -1.414, roof(-1.36), 0, 0.174, 0.032, 1.319, 0.013);
     } else {
       box(panelRoot, steel, 2.056, 0.769, 0, 0.081, 0.073, 0.067);
       box(panelRoot, ink, 2.108, 0.721, 0, 0.068, 0.069, 0.112);
@@ -570,11 +700,33 @@ export function closures(
           w = v * 2 - 1;
         return [
           x + s * 0.062 * (1 - w * w) * Math.sin(u * Math.PI),
-          mix(belt(x), roof(x) - 0.04, u) + (0.052 + 0.019 * u) * (1 - w ** 4),
-          w * mix(width(x) - 0.033, rim(x), u ** 1.32),
+          (s > 0
+            ? mix(belt(edge), roof(top) - 0.04, u)
+            : mix(belt(x), roof(x) - 0.04, u)) +
+            (0.052 + 0.019 * u) * (1 - w ** 4),
+          w * mix(width(x) - 0.045, rim(x), u ** 1.32),
         ];
       };
-      panel(glass, glazing, 16, 22, glassPoint);
+      panel(glass, glazing, 24, 40, glassPoint);
+      if (s < 0) {
+        for (let j = 1; j < 14; j++)
+          tube(
+            glass,
+            0x452f23,
+            0.00085,
+            curve((v) => glassPoint(0.1 + j * 0.057, 0.06 + 0.88 * v)),
+            12,
+          );
+        tube(glass, ink, 0.011, [
+          [-1.82, 1.062, 0],
+          [-1.769, 1.131, -0.13],
+          [-1.76, 1.137, -0.37],
+        ]);
+        tube(glass, ink, 0.009, [
+          [-1.761, 1.135, -0.52],
+          [-1.76, 1.137, -0.135],
+        ]);
+      }
       for (const a of [0, 1]) {
         tube(
           glass,
@@ -594,109 +746,412 @@ export function closures(
   return { frontGlass, rearGlass };
 }
 
+export const lighting = {
+  beam: new T.MeshStandardMaterial({
+    color: 0x8296ab,
+    metalness: 0.83,
+    roughness: 0.16,
+    emissive: 0xe5f5ff,
+    emissiveIntensity: 0.09,
+    side: T.DoubleSide,
+  }),
+  brake: new T.MeshStandardMaterial({
+    color: 0x810a0a,
+    emissive: 0xff0e01,
+    emissiveIntensity: 0.24,
+    side: T.DoubleSide,
+  }),
+  turn: new T.MeshStandardMaterial({
+    color: 0x36291e,
+    emissive: 0xff7400,
+    emissiveIntensity: 0,
+    side: T.DoubleSide,
+  }),
+};
 function fascia(parent: Part, r: Registry, paint: T.Material) {
+  const black = pbr("BlackPlastic", 0x080b10),
+    satin = pbr("BrushedAluminium", 0x98a2ad);
+  const lens = new T.MeshPhysicalMaterial({
+    color: 0x748da3,
+    transparent: true,
+    opacity: 0.25,
+    depthWrite: false,
+    metalness: 0.52,
+    roughness: 0.1,
+    clearcoat: 1,
+    side: T.DoubleSide,
+  });
   for (const k of sides) {
-    const trim = r.add(
+    const front = k === 1;
+    const p = r.add(
       parent,
-      k > 0 ? "BF" : "BR",
-      k > 0 ? "Front bumper" : "Rear bumper",
+      front ? "BF" : "BR",
+      front ? "Front bumper" : "Rear bumper",
       V(k * 1.01, -0.038, 0),
     );
-    panel(trim, paint, 56, 12, (u, v) => {
-      const w = u * 2 - 1;
-      return [
-        k * (2.19 - 0.142 * w ** 6 + 0.017 * Math.sin(v * Math.PI)),
-        0.26 + 0.37 * v + 0.028 * w * w,
-        0.807 * w,
-      ];
-    });
-    for (const s of sides) {
-      tube(trim, alu, 0.009, [
-        [k * 2.048, 0.32, s * 0.78],
-        [k * 2.185, 0.31, s * 0.55],
-        [k * 2.192, 0.313, s * 0.28],
-      ]);
-      for (let j = 0; j < 3; j++) {
-        const z = s * (0.42 + j * 0.105),
-          y = belt(k * 2.171) - 0.062;
-        cyl(trim, steel, k * 2.187, y, z, 0.036, 0.044, "x");
-        cyl(trim, ink, k * 2.21, y, z, 0.03, 0.014, "x");
-        cyl(trim, k > 0 ? strip : red, k * 2.222, y, z, 0.019, 0.014, "x");
-      }
-    }
-    if (k < 0) {
-      box(trim, ink, -2.163, 0.739, 0, 0.064, 0.121, 1.4, 0.023);
-      box(trim, red, -2.201, 0.77, 0, 0.015, 0.022, 1.45, 0.007);
-    }
-    box(trim, paint, k * 2.094, 0.414, 0, 0.154, 0.299, 1.55, 0.033);
-    box(trim, ink, k * 2.16, 0.3, 0, 0.099, 0.111, 1.58, 0.044);
-    for (const s of sides) {
-      const lamp = (u: number, v: number) => {
-        const X = 2.171 - 0.304 * ease(u, 0.53, 1);
-        const Z = u < 0.53 ? 0.275 + (0.485 * u) / 0.53 : width(X) - 0.019;
-        return [k * X, belt(X * k) - 0.108 + 0.078 * v + 0.018 * u, s * Z];
-      };
-      panel(trim, ink, 40, 2, lamp);
-      for (let j = 0; j < 6; j++) {
-        const [x, y, z] = lamp(0.061 + j * 0.079, 0.32);
-        cyl(trim, steel, x + k * 0.011, y, z, 0.021, 0.019, "x", 16);
-        cyl(
-          trim,
-          k > 0 ? alu : red,
-          x + k * 0.022,
-          y,
-          z,
-          0.015,
-          0.007,
-          "x",
-          16,
+    const f = (w: number, v: number, lift = 0) => facePoint(k, w, v, lift);
+    const band = (
+      m: T.Material | number,
+      a: number,
+      b: number,
+      lo: number,
+      hi: number,
+      lift: number,
+    ) => panel(p, m, 60, 4, (u, v) => f(mix(a, b, u), mix(lo, hi, v), lift));
+    panel(p, paint, 86, 26, (u, v) => f(2 * u - 1, v * 0.993));
+    band(black, -1, 1, -0.064, 0.064, 0.004);
+    band(satin, -0.84, 0.84, -0.037, -0.021, 0.012);
+    if (front) {
+      const grille = (u: number, v: number, lift: number) =>
+        f(
+          (2 * u - 1) * (0.58 + 0.104 * (1 - v) - 0.046 * Math.exp(-v * 22)),
+          0.084 + 0.438 * v - 0.027 * (2 * u - 1) ** 4,
+          lift,
         );
-      }
-      panel(trim, k > 0 ? strip : red, 40, 1, (u, v) => {
-        const [x, y, z] = lamp(u, 0.59 + 0.24 * v);
-        return [x + 0.009 * k, y, z + 0.008 * s];
-      });
+      panel(p, black, 60, 12, (u, v) => grille(u, v, 0.008));
+      for (const v of [0, 1])
+        tube(
+          p,
+          satin,
+          0.006,
+          curve((u) => grille(u, v, 0.017), 48),
+          48,
+        );
+      for (let i = 1; i <= 7; i++)
+        panel(p, i === 7 ? satin : dark, 44, 3, (u, v) =>
+          grille(u, (i - 0.3 + 0.34 * v) / 8, 0.018 + 0.011 * v),
+        );
+      for (let i = 1; i < 32; i++)
+        panel(p, ink, 2, 6, (u, v) => grille((i + 0.13 * u) / 32, v, 0.017));
+      band(black, -0.55, 0.55, 0.66, 0.81, 0.007);
+      band(satin, -0.55, 0.55, 0.805, 0.817, 0.013);
+      band(strip, -0.55, 0.55, 0.818, 0.829, 0.015);
+    } else {
+      band(black, -0.99, 0.99, 0.697, 0.856, 0.006);
+      band(lighting.brake, -0.93, 0.93, 0.785, 0.812, 0.013);
+      band(black, -1, 1, 0.015, 0.216, 0.009);
+      band(ink, -0.228, 0.228, 0.575, 0.613, 0.018);
+      for (let j = -3; j <= 3; j++)
+        box(p, ink, -2.176, 0.282, j * 0.11, 0.074, 0.089, 0.021, 0.005);
     }
-    if (k > 0) {
-      box(trim, ink, 2.201, 0.465, 0, 0.043, 0.257, 1.026, 0.021);
-      for (let j = -11; j <= 11; j++)
-        box(
-          trim,
-          dark,
-          2.226,
-          0.462,
-          j * 0.04,
-          0.013,
-          0.204,
-          0.009,
-        ).rotation.x = 0.29;
-      for (let i = 0; i < 6; i++)
-        box(trim, dark, 2.23, 0.357 + i * 0.038, 0, 0.01, 0.012, 0.93);
-      for (const s of sides) {
-        box(trim, ink, 2.185, 0.46, s * 0.657, 0.04, 0.203, 0.141, 0.019);
-        box(trim, strip, 2.209, 0.505, s * 0.69, 0.012, 0.118, 0.017);
-        box(trim, ink, 2.166, 0.634, s * 0.162, 0.022, 0.076, 0.33);
+    const plateY = front ? 0.446 : 0.563;
+    box(p, ink, k * 2.248, plateY, 0, 0.038, 0.132, 0.514, 0.007);
+    box(p, 0xc4ccd2, k * 2.269, plateY, 0, 0.006, 0.108, 0.485, 0.003);
+    // Debossed diagonal datum bars on the unbranded plate.
+    for (let j = -1; j <= 1; j++)
+      box(p, ink, 2.274 * k, plateY, j * 0.043, 0.01, 0.069, 0.023).rotation.x =
+        0.39;
+    for (const s of sides) {
+      for (const w of [0.31, 0.77]) {
+        const [x, y, z] = f(s * w, front ? 0.585 : 0.35, 0.01);
+        cyl(p, black, x, y, z, 0.016, 0.011, "x", 16);
+        cyl(p, paint, x + k * 0.006, y, z, 0.012, 0.006, "x", 16);
+      }
+      if (front) {
+        panel(p, black, 12, 16, (u, v) =>
+          f(
+            s * (0.714 + 0.119 * u + 0.038 * v),
+            0.067 + 0.433 * v + 0.02 * u,
+            0.009,
+          ),
+        );
+        for (let j = 0; j < 3; j++)
+          panel(p, dark, 4, 10, (u, v) =>
+            f(
+              s * (0.728 + 0.04 * j + 0.031 * v + 0.012 * u),
+              0.109 + 0.317 * v,
+              0.019,
+            ),
+          );
+        tube(
+          p,
+          satin,
+          0.006,
+          curve((v) => f(s * (0.835 + 0.035 * v), 0.07 + 0.43 * v, 0.018)),
+        );
+      } else band(lighting.brake, s * 0.645, s * 0.875, 0.242, 0.265, 0.01);
+      const aperture = (u: number, v: number, depth: number) => {
+        const z = 0.39 + 0.598 * u;
+        const y =
+          0.638 +
+          0.177 * u ** 2 +
+          0.208 * v -
+          0.11 * v * u +
+          0.014 * Math.sin(Math.PI * u);
+        return f(s * z, y, depth);
+      };
+      panel(p, black, 36, 8, (u, v) => aperture(u, v, 0.012));
+      panel(p, front ? strip : lighting.brake, 44, 3, (u, v) =>
+        aperture(u, 0.825 + 0.114 * v, 0.023),
+      );
+      panel(p, lighting.turn, 28, 2, (u, v) =>
+        aperture(0.55 + 0.425 * u, 0.12 + 0.11 * v, 0.029),
+      );
+      panel(p, lens, 36, 6, (u, v) => aperture(u, v, 0.042));
+      for (let j = 0; j < (front ? 3 : 9); j++) {
+        const a = 0.049 + j * (front ? 0.17 : 0.094),
+          width = front ? 0.119 : 0.046;
+        panel(p, front ? satin : lighting.brake, 7, 4, (u, v) =>
+          aperture(a + width * u + 0.023 * v, 0.151 + 0.52 * v, 0.021),
+        );
+        if (front)
+          panel(p, lighting.beam, 7, 4, (u, v) =>
+            aperture(
+              a + 0.012 + 0.096 * u + 0.023 * v,
+              0.198 + 0.4 * v,
+              0.028 + 0.009 * Math.sin(Math.PI * u),
+            ),
+          );
+      }
+      if (!front) {
+        const [x, y, z] = f(s * 0.58, 0.135, 0.013);
+        cyl(p, steel, x - 0.012, y, z, 0.05, 0.071, "x");
+        cyl(p, ink, x - 0.052, y, z, 0.042, 0.006, "x");
       }
     }
-    bake(trim);
+    bake(p);
   }
 }
-function engine(p: Part) {
+
+function underfloor(r: Registry, mechanical: Part) {
+  const p = r.add(
+    mechanical,
+    "EX",
+    "Exhaust and underfloor",
+    V(0, -0.64, -0.23),
+  );
+  const stainless = pbr("BrushedAluminium", 0x97897c);
+  box(
+    p,
+    pbr("IndustrialRubber", 0x252730),
+    -0.93,
+    0.152,
+    -0.133,
+    0.68,
+    0.104,
+    0.77,
+    0.044,
+  );
+  for (const x of [-1.13, -0.73])
+    box(p, steel, x, 0.094, -0.133, 0.052, 0.014, 0.78);
+  for (const s of sides) {
+    const guard = group(p, 0.22, 0.158, s * 0.387);
+    box(guard, ink, 0, 0, 0, 1.31, 0.042, 0.368, 0.021);
+    for (let i = -3; i <= 3; i++) {
+      box(guard, dark, i * 0.172, -0.023, 0, 0.017, 0.011, 0.29, 0.005);
+      for (const k of sides)
+        cyl(guard, steel, i * 0.172, -0.026, k * 0.165, 0.009, 0.016, "y", 6);
+    }
+    cyl(p, dark, s * 1.325, 0.315, 0, 0.039, 1.15, "z");
+    tube(p, stainless, 0.032, [
+      [-1.69, 0.177, s * 0.275],
+      [-1.819, 0.164, s * 0.422],
+      [-2.031, 0.211, s * 0.463],
+      [-2.166, 0.275, s * 0.47],
+    ]);
+  }
+  tube(
+    p,
+    stainless,
+    0.033,
+    [
+      [1.712, 0.376, 0],
+      [1.803, 0.193, 0],
+      [1.502, 0.145, 0.092],
+      [0.02, 0.139, 0.092],
+      [-0.343, 0.142, 0.123],
+      [-0.785, 0.145, 0.343],
+      [-1.23, 0.15, 0.343],
+      [-1.589, 0.166, 0.176],
+    ],
+    32,
+  );
+  for (const x of [0.091, 0.542, 1.05])
+    cyl(p, steel, x, 0.139, 0.092, 0.044, 0.018, "x");
+  cyl(p, stainless, 0.331, 0.139, 0.092, 0.067, 0.34, "x");
+  box(p, stainless, -1.666, 0.161, 0, 0.353, 0.142, 0.825, 0.065);
+  for (const z of [-0.241, 0.241])
+    box(p, steel, -1.666, 0.084, z, 0.352, 0.013, 0.044);
+  bake(p);
+}
+function engine(p: Part, gear: Part) {
+  const plastic = pbr("TexturedPlastic", 0x181c20),
+    alloy = pbr("MachinedSteel", 0x93979c),
+    hose = pbr("CableInsulation", 0x16191e);
+
   box(p, steel, 1.54, 0.474, -0.052, 0.568, 0.439, 0.688, 0.048);
-  box(p, ink, 1.537, 0.706, -0.046, 0.525, 0.109, 0.647, 0.048);
-  box(p, dark, 1.584, 0.762, -0.036, 0.329, 0.027, 0.453, 0.012);
+
+  // A scalloped acoustic shield, raised spine and ribs over the cam carrier.
+  const shield = (u: number, w: number) => {
+    const roll = Math.pow(Math.abs(w), 8);
+    const x = 1.268 + 0.514 * u - 0.037 * w * w * u + 0.035 * (1 - u) * roll;
+    return [
+      x,
+      0.748 +
+        0.029 * Math.sin(Math.PI * u) -
+        0.043 * roll -
+        0.034 * u ** 8 -
+        0.029 * (1 - u) ** 6,
+      w * (0.316 - 0.044 * u + 0.018 * Math.sin(2 * Math.PI * u)) - 0.043,
+    ];
+  };
+  panel(p, plastic, 28, 38, (u, v) => shield(u, 2 * v - 1));
+  for (const sign of sides) {
+    panel(p, plastic, 28, 2, (u, v) => {
+      const [x, y, z] = shield(u, sign);
+      return [x, y - 0.088 * v, z];
+    });
+    panel(p, plastic, 32, 2, (u, v) => {
+      const [x, y, z] = shield((1 + sign) * 0.5, u * 2 - 1);
+      return [x, y - 0.088 * v, z];
+    });
+  }
+  for (let i = 0; i < 5; i++)
+    panel(p, i === 0 ? alloy : dark, 18, 2, (u, v) => {
+      const [x, y, z] = shield(
+        0.17 + 0.689 * u,
+        -0.233 + i * 0.094 + 0.036 * v,
+      );
+      return [x, y + 0.004, z];
+    });
+  for (const k of sides) {
+    for (const x of [1.31, 1.714]) {
+      cyl(p, ink, x, 0.744, k * 0.22 - 0.039, 0.015, 0.022);
+      cyl(p, steel, x, 0.757, k * 0.22 - 0.039, 0.009, 0.007, "y", 6);
+    }
+    // Bonded rubber engine mounts and retaining studs.
+    box(p, alloy, 1.52, 0.594, k * 0.456, 0.098, 0.041, 0.339, 0.009);
+    cyl(p, hose, 1.52, 0.618, k * 0.544, 0.051, 0.071);
+    cyl(p, alu, 1.52, 0.658, k * 0.544, 0.033, 0.012);
+    cyl(p, steel, 1.52, 0.678, k * 0.544, 0.019, 0.031, "y", 6);
+  }
   for (let i = 0; i < 4; i++) {
-    box(p, alu, 1.634, 0.783, -0.192 + i * 0.094, 0.177, 0.014, 0.017);
+    const z = -0.212 + 0.113 * i;
+    tube(p, plastic, 0.045, [
+      [1.69, 0.674, z],
+      [1.775, 0.682, z],
+      [1.843, 0.614, z],
+      [1.842, 0.514, z],
+    ]);
+    cyl(p, alloy, 1.842, 0.535, z, 0.048, 0.017);
     tube(p, steel, 0.025, [
       [1.792, 0.697, -0.206 + i * 0.113],
       [1.853, 0.556, -0.206 + i * 0.113],
       [1.713, 0.368, -0.143 + i * 0.067],
     ]);
   }
-  cyl(p, gold, 1.405, 0.763, -0.219, 0.045, 0.034);
-  cyl(p, alu, 1.552, 0.433, 0.346, 0.187, 0.316, "z");
+
+  cyl(p, plastic, 1.84, 0.484, -0.042, 0.06, 0.53, "z");
+  cyl(p, ink, 1.405, 0.764, -0.219, 0.046, 0.045);
+  box(p, gold, 1.405, 0.79, -0.219, 0.013, 0.011, 0.075, 0.004);
+  // Air cleaner, coupler bellows, split hose clamps and harness clips.
+  for (let j = 0; j < 15; j++) {
+    const x = 1.367 + 0.015 * j;
+    cyl(
+      p,
+      j === 0 || j === 14 ? alloy : hose,
+      x,
+      0.752 - 0.021 * ((x - 1.42) / 0.153) ** 2,
+      -0.42,
+      0.053,
+      j === 0 || j === 14 ? 0.012 : 0.007,
+      "x",
+      24,
+    );
+  }
+  for (let i = 0; i < 7; i++)
+    box(
+      p,
+      plastic,
+      1.081 + i * 0.039,
+      0.749,
+      -0.486,
+      0.013,
+      0.019,
+      0.137,
+      0.004,
+    );
+  for (let i = 0; i < 3; i++) {
+    const y = 0.697 + i * 0.028;
+    tube(p, hose, 0.009, [
+      [1.424, y, 0.292],
+      [1.382, y, 0.37],
+      [1.431, y, 0.489],
+      [1.605, y - 0.063, 0.511],
+      [1.735, 0.578, 0.426],
+    ]);
+    tube(p, hose, 0.009, [
+      [1.346, y, -0.216],
+      [1.335, y, -0.302],
+      [1.202, y, -0.291],
+      [1.048, y, -0.36],
+    ]);
+  }
+  box(p, steel, 1.026, 0.655, 0.193, 0.116, 0.103, 0.101, 0.014);
+  box(p, ink, 1.02, 0.612, 0.193, 0.12, 0.174, 0.119, 0.009);
+  cyl(p, 0xc1b494, 1.04, 0.755, 0.193, 0.057, 0.128);
+  cyl(p, ink, 1.04, 0.829, 0.193, 0.051, 0.021);
+  box(p, gold, 1.04, 0.842, 0.193, 0.054, 0.005, 0.014);
+  for (const k of sides) {
+    box(p, alloy, 1.18, 0.779, 0.444 + k * 0.081, 0.081, 0.013, 0.041, 0.004);
+    cyl(p, alu, 1.167, 0.79, 0.444 + k * 0.081, 0.011, 0.015, "y", 6);
+    tube(p, hose, 0.009, [
+      [1.17, 0.788, 0.444 + k * 0.081],
+      [1.101, 0.779, 0.437 + k * 0.084],
+      [1.067, 0.69, 0.46 + k * 0.111],
+    ]);
+  }
+  box(p, plastic, 1.223, 0.768, 0.445, 0.075, 0.012, 0.097, 0.004);
+  for (let i = -3; i < 4; i++)
+    box(p, steel, 1.217 + i * 0.007, 0.776, 0.445, 0.002, 0.002, 0.069);
+  for (const k of sides) {
+    const fan = group(p, 1.9, 0.49, k * 0.29);
+    mesh(fan, new T.TorusGeometry(0.184, 0.011, 6, 40), ink).rotation.y =
+      Math.PI / 2;
+    cyl(fan, plastic, 0, 0, 0, 0.061, 0.046, "x");
+    for (let i = 0; i < 9; i++) {
+      const blade = group(fan);
+      blade.rotation.x = (i * Math.PI * 2) / 9;
+      box(blade, dark, 0, 0.114, 0, 0.012, 0.128, 0.042, 0.005).rotation.y =
+        0.39;
+    }
+  }
+  box(p, plastic, 1.974, 0.716, 0, 0.091, 0.067, 1.076, 0.012);
+  box(p, alloy, 2.023, 0.743, 0, 0.062, 0.011, 0.14, 0.004);
+  tube(p, steel, 0.007, [
+    [2.021, 0.741, -0.032],
+    [2.021, 0.779, -0.024],
+    [2.021, 0.779, 0.024],
+    [2.021, 0.741, 0.032],
+  ]);
+  for (const z of [-0.469, 0.469]) {
+    cyl(p, alloy, 1.969, 0.757, z, 0.019, 0.019, "y", 6);
+    tube(p, hose, 0.013, [
+      [1.969, 0.669, z],
+      [1.879, 0.711, z],
+      [1.77, 0.649, z * 0.72],
+    ]);
+  }
+  for (const k of sides) {
+    tube(p, hose, 0.015, [
+      [1.115, 0.505, k * 0.47],
+      [1.012, 0.633, k * 0.432],
+      [1.05, 0.823, k * 0.428],
+      [1.116, 0.786, k * 0.336],
+    ]);
+    for (let j = 0; j < 4; j++)
+      cyl(p, steel, 1.063 + 0.067 * j, 0.735, k * 0.589, 0.011, 0.021, "y", 6);
+  }
+  cyl(gear, alu, 1.552, 0.433, 0.346, 0.187, 0.316, "z");
   for (let j = 0; j < 5; j++)
-    cyl(p, dark, 1.552, 0.433, 0.27 + 0.038 * j, 0.192, 0.014, "z");
+    cyl(gear, dark, 1.552, 0.433, 0.27 + 0.038 * j, 0.192, 0.014, "z");
+  for (let i = 0; i < 10; i++) {
+    const joint = group(gear, 1.552, 0.433, 0.488);
+    joint.rotation.z = i * 0.62832;
+    cyl(joint, steel, 0, 0.145, 0.019, 0.012, 0.014, "z", 6);
+    box(joint, alu, 0, 0.12, 0.013, 0.013, 0.094, 0.009);
+  }
+  bake(gear);
   box(p, ink, 1.214, 0.643, 0.444, 0.301, 0.239, 0.261, 0.017);
   for (const k of sides)
     cyl(p, k > 0 ? red : steel, 1.218, 0.779, 0.444 + k * 0.081, 0.026, 0.043);
@@ -724,22 +1179,22 @@ function engine(p: Part) {
     [1.055, 0.755, -0.221],
     [1.129, 0.747, -0.244],
   ]);
-  for (const k of sides) cyl(p, steel, 1.37, 0.69, k * 0.585, 0.091, 0.076);
+  for (const k of sides) cyl(p, steel, 1.37, 0.69, k * 0.564, 0.074, 0.076);
   bake(p);
 }
 function cabin(r: Registry, parent: Part) {
   const dash = r.add(parent, "IP", "Instrument panel", V(0.09, 0.85, 1.32));
-  box(dash, dark, 0.776, 0.777, 0, 0.336, 0.211, 1.486, 0.071);
-  box(dash, ink, 0.592, 0.791, 0, 0.066, 0.09, 1.355, 0.028);
+  box(dash, dark, 0.776, 0.777, 0, 0.336, 0.211, 1.284, 0.071);
+  box(dash, ink, 0.592, 0.791, 0, 0.066, 0.09, 1.282, 0.028);
   box(dash, steel, 0.548, 0.78, 0, 0.014, 0.02, 1.247);
   box(dash, ink, 0.626, 0.91, 0, 0.066, 0.196, 0.34, 0.018);
   box(dash, 0x325a74, 0.588, 0.914, 0, 0.012, 0.16, 0.311);
   for (const k of sides) {
     cyl(dash, ink, 0.56, 0.867, -0.371 + k * 0.069, 0.064, 0.073, "x");
     cyl(dash, steel, 0.517, 0.867, -0.371 + k * 0.069, 0.056, 0.015, "x");
-    box(dash, ink, 0.548, 0.816, k * 0.59, 0.062, 0.113, 0.134, 0.021);
+    box(dash, ink, 0.548, 0.816, k * 0.548, 0.062, 0.113, 0.134, 0.021);
     for (let j = 0; j < 4; j++)
-      box(dash, steel, 0.514, 0.782 + j * 0.02, k * 0.59, 0.013, 0.009, 0.109);
+      box(dash, steel, 0.514, 0.782 + j * 0.02, k * 0.548, 0.013, 0.009, 0.109);
   }
   const helm = group(dash, 0.433, 0.844, -0.371);
   helm.rotation.z = -0.35;
@@ -748,9 +1203,15 @@ function cabin(r: Registry, parent: Part) {
   cyl(helm, ink, 0.061, 0, 0, 0.068, 0.215, "x");
   box(helm, steel, 0, 0, 0, 0.025, 0.035, 0.309, 0.012);
   box(helm, dark, -0.038, 0, 0, 0.038, 0.101, 0.13, 0.018);
-  box(dash, ink, 0.117, 0.391, 0, 0.927, 0.252, 0.212, 0.044);
-  cyl(dash, steel, 0.296, 0.565, 0, 0.023, 0.122);
-  cyl(dash, ink, 0.296, 0.638, 0, 0.041, 0.062);
+  const consolePod = r.add(
+    parent,
+    "CON",
+    "Centre console",
+    V(-0.12, 0.49, 0.38),
+  );
+  box(consolePod, ink, 0.117, 0.391, 0, 0.927, 0.252, 0.212, 0.044);
+  cyl(consolePod, steel, 0.296, 0.565, 0, 0.023, 0.122);
+  cyl(consolePod, ink, 0.296, 0.638, 0, 0.041, 0.062);
   for (let j = -1; j <= 1; j++) {
     box(
       dash,
@@ -766,7 +1227,111 @@ function cabin(r: Registry, parent: Part) {
     cyl(dash, ink, 0.561, 0.884, -0.37 + j * 0.102, 0.047, 0.034, "x");
     cyl(dash, strip, 0.542, 0.884, -0.37 + j * 0.102, 0.034, 0.006, "x");
   }
+
+  const grain = pbr("TexturedPlastic", 0x191c21);
+  box(dash, grain, 0.829, 0.914, 0, 0.319, 0.088, 1.277, 0.041);
+  box(dash, grain, 0.921, 0.552, 0, 0.054, 0.49, 1.274, 0.019);
+  box(consolePod, grain, -0.081, 0.536, 0, 0.29, 0.073, 0.189, 0.029);
+  for (const x of [0.13, 0.213])
+    mesh(
+      consolePod,
+      new T.TorusGeometry(0.036, 0.004, 6, 24),
+      steel,
+      x,
+      0.522,
+      0,
+    ).rotation.x = Math.PI / 2;
+  for (const sign of sides) {
+    cyl(helm, grain, 0.082, 0.022, sign * 0.102, 0.009, 0.137, "z");
+    cyl(helm, ink, 0.082, 0.022, sign * 0.153, 0.017, 0.061, "z");
+    box(helm, grain, -0.022, 0, sign * 0.097, 0.034, 0.051, 0.059, 0.012);
+    for (let j = -1; j < 2; j++)
+      box(
+        helm,
+        alu,
+        -0.041,
+        0.01,
+        sign * 0.097 + j * 0.013,
+        0.005,
+        0.009,
+        0.006,
+      );
+    cyl(dash, steel, 0.562, 0.687, sign * 0.092, 0.024, 0.016, "x");
+    box(dash, grain, 0.537, 0.746, sign * 0.377, 0.02, 0.072, 0.289, 0.009);
+    for (let i = 0; i < 8; i++)
+      box(
+        dash,
+        steel,
+        0.524,
+        0.723 + i * 0.006,
+        sign * 0.377,
+        0.007,
+        0.002,
+        0.264,
+      );
+  }
+  for (let i = 0; i < 5; i++)
+    box(
+      dash,
+      i === 1 ? strip : steel,
+      0.58,
+      0.949,
+      0.139 - i * 0.04,
+      0.003,
+      0.006,
+      0.023,
+    );
+  for (let i = 0; i < 6; i++)
+    box(
+      dash,
+      0x81b3c2,
+      0.58,
+      0.871 + i * 0.008,
+      -0.109 + i * 0.027,
+      0.003,
+      0.016 + i * 0.008,
+      0.015,
+    );
   bake(dash);
+  bake(consolePod);
+  const lining = group(parent);
+  lining.name = "Headliner";
+  panel(lining, pbr("SeatFabric", 0x353637), 20, 18, (u, v) => {
+    const x = mix(-1.348, 0.144, u),
+      w = 2 * v - 1;
+    return [x, roof(x) - 0.084 + 0.071 * (1 - w ** 4), w * rim(x)];
+  });
+  for (const k of sides) {
+    box(
+      lining,
+      grain,
+      0.098,
+      1.402,
+      k * 0.351,
+      0.137,
+      0.033,
+      0.366,
+      0.014,
+    ).rotation.z = -0.13;
+    box(
+      lining,
+      pbr("SeatFabric", 0x232325),
+      0.546,
+      0.338,
+      k * 0.386,
+      0.433,
+      0.013,
+      0.468,
+      0.006,
+    );
+    box(lining, ink, -0.267, 0.34, k * 0.393, 0.304, 0.015, 0.458, 0.005);
+  }
+  box(lining, grain, 0.096, 1.442, 0, 0.129, 0.047, 0.211, 0.017);
+  box(lining, strip, 0.089, 1.416, 0, 0.061, 0.005, 0.132, 0.002);
+  cyl(lining, ink, 0.138, 1.363, 0, 0.015, 0.15);
+  box(lining, grain, 0.133, 1.288, 0, 0.046, 0.077, 0.248, 0.016);
+  box(lining, steel, 0.108, 1.288, 0, 0.005, 0.064, 0.227, 0.002);
+  bake(lining);
   for (const i of [0, 1, 2, 3]) {
     const k = i % 2 ? 1 : -1,
       x = i < 2 ? 0.068 : -0.662;
@@ -779,49 +1344,75 @@ function cabin(r: Registry, parent: Part) {
     const p = group(seat, x, 0, k * 0.378);
     for (const j of sides) {
       box(p, steel, 0, 0.339, j * 0.171, 0.481, 0.058, 0.036);
-      box(p, 0x57473d, 0, 0.514, j * 0.187, 0.487, 0.189, 0.101, 0.048);
+      cyl(p, alu, -0.227, 1.063, j * 0.066, 0.008, 0.113);
+      box(p, ink, 0, 0.398, j * 0.158, 0.422, 0.087, 0.051, 0.012);
+    }
+    const leather = pbr("SeatLeather", 0x533932),
+      fabric = pbr("SeatFabric", 0x855f4a);
+    const rear = i >= 2;
+    for (const key of ["Squab", "Backrest", "Headrest", "Insert"]) {
+      const cushion = mesh(
+        p,
+        pattern(key),
+        key === "Insert" ? fabric : leather,
+      );
+      if (rear && key !== "Headrest") {
+        cushion.scale.z = 1.215;
+        cushion.position.z = -k * 0.086;
+      }
+    }
+    if (rear)
       box(
         p,
-        0x57473d,
-        -0.192,
-        0.773,
-        j * 0.19,
-        0.17,
-        0.546,
-        0.119,
-        0.056,
-      ).rotation.z = 0.174;
-      cyl(p, alu, -0.243, 1.059, j * 0.068, 0.009, 0.13);
+        leather,
+        -0.195,
+        0.7,
+        -k * 0.327,
+        0.102,
+        0.49,
+        0.05,
+        0.02,
+      ).rotation.z = 0.13;
+    const seam = pbr("SeatFabric", 0xd4b07f);
+    for (const j of sides) {
+      const z = j * 0.139 * (rear ? 1.215 : 1) - (rear ? k * 0.086 : 0);
+      tube(p, seam, 0.0021, [
+        [-0.083, 0.566, z],
+        [-0.109, 0.677, z],
+        [-0.141, 0.827, z],
+        [-0.161, 0.937, z],
+        [-0.169, 0.987, z],
+      ]);
+      for (let n = 0; n < 26; n++)
+        box(
+          p,
+          0xd7b99e,
+          -0.078 - 0.0037 * n,
+          0.573 + 0.0155 * n,
+          z + j * 0.008,
+          0.003,
+          0.008,
+          0.002,
+        );
+      tube(p, leather, 0.004, [
+        [0.203, 0.566, z],
+        [-0.031, 0.566, z],
+        [-0.098, 0.55, z],
+      ]);
     }
-    box(p, ink, 0, 0.414, 0, 0.483, 0.115, 0.443, 0.046);
-    box(p, 0x766152, 0, 0.529, 0, 0.464, 0.114, 0.321, 0.049);
-    box(p, 0x766152, -0.202, 0.766, 0, 0.156, 0.536, 0.331, 0.066).rotation.z =
-      0.174;
-    for (let j = 0; j < 5; j++)
-      box(
-        p,
-        0x483a32,
-        -0.09 - j * 0.011,
-        0.653 + j * 0.066,
-        0,
-        0.016,
-        0.006,
-        0.285,
-      );
-    box(p, 0x524339, -0.244, 1.149, 0, 0.135, 0.148, 0.255, 0.029);
-    box(p, red, 0.072, 0.537, -k * 0.249, 0.068, 0.029, 0.045);
-    for (const side of sides) {
-      const bolster = mesh(
-        p,
-        new T.SphereGeometry(1, 14, 12),
-        0x403831,
-        -0.131,
-        0.82,
-        0.183 * side,
-      );
-      bolster.scale.set(0.086, 0.265, 0.052);
-      bolster.rotation.z = 0.22;
-    }
+    box(
+      p,
+      pbr("TexturedPlastic", 0x282526),
+      0.018,
+      0.417,
+      k * 0.206,
+      0.36,
+      0.097,
+      0.037,
+      0.015,
+    );
+    box(p, steel, 0.055, 0.427, k * 0.231, 0.077, 0.018, 0.011, 0.005);
+    cyl(p, ink, -0.06, 0.429, k * 0.229, 0.027, 0.021, "z");
     for (const side of sides) {
       box(p, ink, 0, 0.372, side * 0.172, 0.44, 0.025, 0.051);
       cyl(p, steel, -0.166, 0.483, side * 0.224, 0.044, 0.023, "z");
@@ -850,7 +1441,7 @@ function makeWheel() {
     w,
     new T.LatheGeometry(
       profile.map(([x, y]) => new T.Vector2(x, y)),
-      quality ? 48 : 24,
+      quality ? 84 : 44,
     ),
     rubber,
   ).rotation.x = Math.PI / 2;
@@ -858,22 +1449,25 @@ function makeWheel() {
     mesh(w, new T.TorusGeometry(0.335, 0.003, 4, 40), ink, 0, 0, z);
   mesh(w, new T.TorusGeometry(0.218, 0.012, 6, 40), alu, 0, 0, 0.11);
   cyl(w, dark, 0, 0, 0.045, 0.064, 0.138, "z");
+  const alloy = pbr("MachinedSteel", 0x383d44),
+    polish = pbr("BrushedAluminium", 0xdce2e8);
   for (let i = 0; i < 5; i++) {
-    const spoke = group(w);
-    spoke.rotation.z = (i * 2 * Math.PI) / 5;
-    for (const k of sides)
-      box(
-        spoke,
-        alu,
-        k * 0.026,
-        0.134,
-        0.105,
-        0.023,
-        0.176,
-        0.021,
-        0.007,
-      ).rotation.z = -k * 0.24;
+    const hub = group(w);
+    hub.rotation.z = (i * 2 * Math.PI) / 5;
+    for (const k of sides) {
+      const fork = group(hub);
+      fork.rotation.z = k * 0.113;
+      for (const part of ["Forging", "Mill"])
+        mesh(fork, pattern(part), part === "Mill" ? polish : alloy).scale.x = k;
+    }
   }
+  mesh(
+    w,
+    new T.CylinderGeometry(0.211, 0.209, 0.197, 64, 1, true),
+    alloy,
+  ).rotation.x = Math.PI / 2;
+  for (const z of [0.093, 0.116])
+    mesh(w, new T.TorusGeometry(0.209, 0.004, 6, 64), polish, 0, 0, z);
   cyl(w, alu, 0, 0, 0.12, 0.026, 0.01, "z");
 
   const treadBand = new T.Group();
@@ -882,7 +1476,7 @@ function makeWheel() {
     const tread = group(treadBand);
     tread.rotation.z = (j * 2 * Math.PI) / (quality ? 56 : 32);
     for (const k of sides)
-      box(tread, ink, 0, 0.335, k * 0.04, 0.012, 0.004, 0.058).rotation.y =
+      box(tread, ink, 0, 0.335, k * 0.04, 0.008, 0.004, 0.063).rotation.y =
         k * 0.36;
   }
   for (const radius of [0.246, 0.295])
@@ -898,12 +1492,42 @@ function makeWheel() {
   cyl(w, ink, 0.139, 0.146, 0.115, 0.008, 0.038, "z");
   for (const r of [0.236, 0.27, 0.294])
     mesh(w, new T.TorusGeometry(r, 0.002, 5, 48), rubber, 0, 0, 0.109);
+  for (let i = 0; i < 92; i++) {
+    const t = group(treadBand);
+    t.rotation.z = (2 * Math.PI * i) / 92;
+    box(t, rubber, 0, 0.331, 0.068, 0.017, 0.005, 0.028).rotation.y = 0.37;
+    box(t, rubber, 0, 0.331, -0.068, 0.017, 0.005, 0.028).rotation.y = -0.37;
+    box(t, rubber, 0, 0.261, 0.108, 0.001, 0.024, 0.002);
+  }
+  // Raised sidewall type, embossed from line segments.
+  const words = [
+    "11111000100010001000",
+    "01110100011111110001",
+    "10010101001100010010",
+    "11111000100010001000",
+  ];
+  for (let i = 0; i < words.length; i++)
+    for (let j = 0; j < 20; j++)
+      if (words[i][j] === "1") {
+        const stamp = group(w);
+        stamp.rotation.z = 0.29 - (i * 6 + (j % 5)) * 0.024;
+        box(
+          stamp,
+          rubber,
+          0,
+          0.284 - Math.floor(j / 5) * 0.006,
+          0.111,
+          0.006,
+          0.006,
+          0.002,
+        );
+      }
   bake(w);
   bake(treadBand);
   w.add(treadBand);
   return w;
 }
-const wheel = makeWheel();
+let wheel: T.Group | undefined;
 
 function runningGear(r: Registry, parent: Part, i: number) {
   const s = i % 2 ? 1 : -1,
@@ -930,10 +1554,44 @@ function runningGear(r: Registry, parent: Part, i: number) {
       0.109 + j * 0.03,
       -s * 0.289,
     ).rotation.x = Math.PI / 2;
-  box(stationary, 0xbe4321, 0.137, 0.01, s * 0.015, 0.065, 0.173, 0.068, 0.024);
-  box(stationary, 0x752812, 0.139, 0.01, s * 0.052, 0.043, 0.109, 0.014, 0.006);
+  const clamp = group(stationary);
+  clamp.scale.z = s;
+  mesh(clamp, pattern("Caliper"), pbr("PaintedSteelGraphite", 0xa83216));
+  mesh(clamp, pattern("Retainer"), pbr("MachinedSteel", 0x292b30));
+  tube(stationary, pbr("CableInsulation", 0x161719), 0.008, [
+    [0.13, 0.064, -s * 0.03],
+    [0.148, 0.125, -s * 0.11],
+    [0.109, 0.186, -s * 0.22],
+    [0.016, 0.243, -s * 0.29],
+  ]);
+  for (const h of [0.083, 0.278])
+    cyl(stationary, ink, 0, h, -s * 0.289, 0.079, 0.021);
   const disc = group(suspension);
-  cyl(disc, alu, 0, 0, 0, 0.168, 0.023, "z", 48);
+  disc.name = "Hub rotor";
+  for (const z of [-0.008, 0.008])
+    cyl(disc, pbr("MachinedSteel", 0x9aa0a5), 0, 0, z, 0.173, 0.008, "z", 64);
+  for (let i = 0; i < 48; i++) {
+    const vent = group(disc);
+    vent.rotation.z = (i * Math.PI) / 24;
+    box(vent, steel, 0, 0.137, 0, 0.006, 0.068, 0.008);
+  }
+  for (let j = 0; j < 5; j++) {
+    const m = group(disc);
+    m.rotation.z = (j * 2 * Math.PI) / 5;
+    cyl(m, ink, 0, 0.052, s * 0.039, 0.01, 0.006, "z");
+    cyl(m, steel, 0, 0.052, s * 0.048, 0.006, 0.027, "z", 8);
+  }
+  cyl(disc, dark, 0, 0, s * 0.039, 0.035, 0.021, "z");
+  cyl(disc, steel, 0, 0, s * 0.055, 0.021, 0.016, "z", 6);
+  for (let i = 0; i < 14; i++)
+    mesh(
+      disc,
+      new T.TorusGeometry(0.082 + i * 0.0066, 0.00041, 4, 56),
+      dark,
+      0,
+      0,
+      s * 0.012,
+    );
   cyl(disc, steel, 0, 0, s * 0.017, 0.077, 0.045, "z");
   for (let j = 0; j < 26; j++)
     cyl(
@@ -987,7 +1645,7 @@ function runningGear(r: Registry, parent: Part, i: number) {
     cyl(q, alu, 0, 0.042, s * 0.128, 0.009, 0.014, "z", 6);
   }
   bake(bolts);
-  const outer = wheel.clone();
+  const outer = (wheel ??= makeWheel()).clone();
   spinning.add(outer);
   if (s < 0) outer.rotation.y = Math.PI;
   return { s, tire, disc, bolts, spinning, stationary, suspension };
@@ -1002,20 +1660,13 @@ export function vehicle(scene: Part) {
     mechanical = group(root);
   const skin = registry.add(body, "BIW", "Body structure");
   const equipped = true;
-  const paint = new T.MeshPhysicalMaterial({
-    color: 0xc4cad1,
-    roughness: 0.29,
-    metalness: 0.65,
-    clearcoat: quality === 2 ? 0.88 : 0.48,
-    clearcoatRoughness: 0.14,
-    side: T.DoubleSide,
-  });
+  const paint = surface(finishes.automotive(), "AutomotivePaint");
   box(base, steel, -0.53, 0.22, 0, 2.93, 0.074, 1.179, 0.034);
   for (let j = -8; j <= 4; j++)
     box(base, alu, j * 0.23, 0.268, 0, 0.068, 0.047, 1.1);
   for (const s of sides) {
     box(skid, dark, 0, -0.076, s * 0.52, 4.56, 0.113, 0.113);
-    box(base, steel, 0, 0.207, s * 0.562, 4.09, 0.123, 0.116);
+    box(base, dark, 0, 0.226, s * 0.434, 3.81, 0.094, 0.116);
     box(base, alu, 0, 0.289, s * 0.713, 1.85, 0.157, 0.091);
     box(base, steel, s * 1.91, 0.37, 0, 0.139, 0.261, 1.25, 0.035);
     for (const k of sides) {
@@ -1053,10 +1704,12 @@ export function vehicle(scene: Part) {
       registry.add(
         mechanical,
         "ICE",
-        "Engine & transmission",
+        "Engine and ancillaries",
         V(0.19, 1.94, 0),
       ),
+      registry.add(mechanical, "GB", "Transmission", V(0.32, 0.23, 0.98)),
     );
+    underfloor(registry, mechanical);
     cabin(registry, trim);
     fascia(trim, registry, paint);
     box(trim, ink, -0.027, 0.313, 0, 1.83, 0.032, 1.564);

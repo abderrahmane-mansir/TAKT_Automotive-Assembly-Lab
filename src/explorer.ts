@@ -1,4 +1,5 @@
-import { Reflector } from "three/addons/objects/Reflector.js";
+import { photography } from "./cyclorama";
+import { lighting } from "./vehicle";
 import * as T from "three";
 import { colors, type Car } from "./vehicle";
 import {
@@ -14,14 +15,17 @@ import { type Cycle } from "./simulation";
 import { $ } from "./ui";
 const form = `
 <div id="inspectTitle"><small>Vehicle Explorer</small><button id="leave">Exit  ×</button></div>
-<select id="studioView" aria-label="Studio view"><option>Exterior</option><option>Interior</option><option>Engine</option><option>Mechanical</option><option>Exploded</option></select>
+<select id="studioView" aria-label="Studio view"><option>Front three-quarter</option><option>Interior</option><option>Engine compartment</option><option>Wheel and brakes</option><option>Exploded view</option><option>Rear three-quarter</option><option>Side profile</option><option>Front fascia</option><option>Driver</option><option>Front passenger</option><option>Rear seats</option><option>Underbody</option><option>Isolated engine</option></select>
+<select id="milestone" aria-label="Manufacturing history"><option>01 / Floor structure</option><option>02 / Body in white</option><option>03 / Protective coating</option><option>04 / Painted shell</option><option>05 / Interior assembly</option><option>06 / Powertrain</option><option>07 / Final assembly</option><option selected>08 / Completed vehicle</option></select>
+<div id="finishes" role="group" aria-label="Paint finish"></div><small id="paintName"></small>
 <div class="pair"><button id="turn">Turntable</button><button id="lamps">Headlights</button></div>
+<div class="pair"><button id="signal">Indicators</button><button id="stoplights">Brake lights</button><button id="dome">Cabin</button></div>
+<label>Explode<input type="range" min="0" max="100" value="0" id="explode"></label>
 <select aria-label="Select component" id="part"></select>
 <output id="identity"></output><div id="spec"></div><button id="structure">View bare shell</button>
 <div id="actions"></div>
 <div class="pair"><button id="openAll">Open doors</button><button id="closeAll">Close all</button></div>
 <div class="pair"><button id="bonnet">Hood</button><button id="boot">Tailgate</button></div>
-<label>Explode<input type="range" min="0" max="100" value="0" id="explode"></label>
 <div class="pair"><button id="focusPart">Detail view</button><button id="homeCar">Whole car</button></div>`;
 const range = (name: string, id: string, value: number) =>
   "<label>" +
@@ -37,8 +41,9 @@ export function explorer(
   car: Car,
   cycle: Cycle,
   d: Director,
-  canvas: HTMLCanvasElement,
+  renderer: T.WebGLRenderer,
 ) {
+  const canvas = renderer.domElement;
   const ui = document.createElement("aside");
   ui.id = "bench";
   ui.hidden = true;
@@ -76,80 +81,109 @@ export function explorer(
   const phases = [3, 3, 3, 3];
   let mode = d.mode;
   const before = { eye: V(), aim: V(), fov: 36 };
-  const backdrop = group(scene);
-  backdrop.visible = false;
 
-  const floor = new Reflector(new T.PlaneGeometry(100, 100), {
-    textureWidth: 512,
-    textureHeight: 512,
-    color: 0x14171c,
-    multisample: 0,
-  });
-  floor.rotation.x = -Math.PI / 2;
-  floor.position.y = 0.084;
-  backdrop.add(floor);
-  const surface = mesh(
-    backdrop,
-    new T.PlaneGeometry(100, 100),
-    new T.MeshStandardMaterial({
-      color: 0x202329,
-      roughness: 0.69,
-      metalness: 0.14,
-      opacity: 0.87,
-      transparent: true,
-    }),
-    0,
-    0.085,
-  );
-  surface.rotation.x = -Math.PI / 2;
-  surface.receiveShadow = true;
-  const pool = mesh(
-    backdrop,
-    new T.PlaneGeometry(100, 100),
-    new T.ShaderMaterial({
-      transparent: true,
-      depthWrite: false,
-      vertexShader:
-        "varying vec2 v;void main(){v=uv-.5;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}",
-      fragmentShader:
-        "varying vec2 v;void main(){float d=length(v*vec2(31.,67.));float a=1.-smoothstep(.45,1.,d);gl_FragColor=vec4(.031,.039,.051,min(1.,.82*a+smoothstep(.04,.21,length(v))));}",
-    }),
-    0,
-    0.086,
-  );
-  pool.renderOrder = 1;
-  pool.rotation.x = -Math.PI / 2;
-  const edge = new T.DirectionalLight(0xc0ddff, 3.3);
-  edge.position.set(-2, 3, -4);
-  backdrop.add(edge);
-  const bulbs = group(root.getObjectByName("BF")!);
-  for (const side of [-1, 1]) {
-    const lamp = new T.PointLight(0xe1f2ff, 1.7, 2.6);
-    lamp.position.set(2.29, 0.72, side * 0.55);
-    bulbs.add(lamp);
-    for (let j = 0; j < 5; j++)
-      box(
-        bulbs,
-        new T.MeshBasicMaterial({ color: 0xeeffff }),
-        2.196,
-        0.696,
-        side * (0.385 + j * 0.074),
-        0.014,
-        0.033,
-        0.056,
-      );
-  }
-  bulbs.visible = false;
-  let turning = false;
+  const booth = photography(scene, renderer, root);
+  const cabin = new T.PointLight(0xffdfb4, 0, 2);
+  cabin.position.set(-0.16, 1.33, 0);
+  root.add(cabin);
+  let turning = false,
+    blink = false,
+    elapsed = 0;
+  const seats = new Map<string, number>();
+  const history = $<HTMLSelectElement>("#milestone");
   const preset = $<HTMLSelectElement>("#studioView");
   $("#turn").onclick = () => {
     $("#turn").setAttribute("aria-pressed", String((turning = !turning)));
   };
-  $("#lamps").onclick = () => {
-    $("#lamps").setAttribute(
-      "aria-pressed",
-      String((bulbs.visible = !bulbs.visible)),
+
+  function toggle(id: string, change: (on: boolean) => void) {
+    const button = $("#" + id);
+    button.onclick = () => {
+      const on = button.getAttribute("aria-pressed") !== "true";
+      button.setAttribute("aria-pressed", String(on));
+      change(on);
+    };
+  }
+  toggle("lamps", (v) => (lighting.beam.emissiveIntensity = v ? 6 : 0.09));
+  toggle("signal", (v) => {
+    blink = v;
+    lighting.turn.emissiveIntensity = v ? 4 : 0;
+  });
+  toggle(
+    "stoplights",
+    (v) => (lighting.brake.emissiveIntensity = v ? 4 : 0.24),
+  );
+  toggle("dome", (v) => (cabin.intensity = v ? 0.48 : 0));
+  let finish = "Midnight";
+  function paint() {
+    const n = history.selectedIndex;
+    car.paint.color.set(
+      n <= 1
+        ? 0xbcc4cd
+        : n === 2
+          ? 0x687381
+          : colors[finish as keyof typeof colors],
     );
+    car.paint.roughness = n < 4 ? 0.52 : 0.26;
+    car.paint.clearcoat = n < 3 ? 0 : 0.95;
+    $("#paintName").textContent =
+      n < 3
+        ? history.value
+        : $('#finishes button[title^="' + finish + '"]')?.title || finish;
+    for (const b of document.querySelectorAll<HTMLButtonElement>(
+      "#finishes button",
+    ))
+      b.setAttribute("aria-pressed", String(b.title.startsWith(finish)));
+  }
+  for (const [i, [name, value]] of Object.entries(colors).entries()) {
+    const b = document.createElement("button");
+    b.title = [
+      "Silver / Metallic",
+      "Midnight Blue",
+      "Pearl White",
+      "Graphite Black",
+      "Deep Burgundy",
+      "Industrial Titanium",
+    ][i];
+    b.setAttribute("aria-label", b.title);
+    b.style.setProperty("--swatch", "#" + new T.Color(value).getHexString());
+    b.onclick = () => {
+      highlight(false);
+      finish = name;
+      paint();
+    };
+    $("#finishes").append(b);
+  }
+  function stage(n: number) {
+    if (held) return;
+    history.selectedIndex = n;
+    const shell = n < 4;
+    if (bare !== shell) structure(shell);
+    highlight(false);
+    for (const child of root.children) child.visible = child !== car.skid;
+    for (const part of parts.values()) part.node.visible = true;
+    car.trim.visible = n >= 4;
+    car.mechanical.visible = n >= 5;
+    car.glass.frontGlass.visible = car.glass.rearGlass.visible = n >= 6;
+    for (const w of car.wheels) {
+      w.suspension.visible = n >= 5;
+      w.tire.visible = n >= 6;
+    }
+    for (const d of car.doors) d.node.visible = n !== 4 && n !== 5;
+    for (const k of ["BF", "BR"]) parts.get(k)!.node.visible = n >= 6;
+    if (n === 0 || preset.selectedIndex === 12)
+      for (const child of root.children)
+        child.visible =
+          child === (n === 0 ? parts.get("PAN")!.node : car.mechanical);
+    parts.get("EX")!.node.visible = preset.selectedIndex !== 12;
+    paint();
+  }
+  history.onchange = () => {
+    if (held) return;
+    const n = history.selectedIndex;
+    preset.selectedIndex = 0;
+    preset.dispatchEvent(new Event("change"));
+    stage(n);
   };
   preset.onchange = () => {
     if (held) return;
@@ -157,12 +191,14 @@ export function explorer(
     turning = false;
     $("#turn").setAttribute("aria-pressed", "false");
     root.rotation.y = 0;
-    if (bare) structure(false);
+    stage(7);
+    seats.clear();
     vehicle = new VehicleEntity(root.name, "Connected");
     phases.fill(3);
     spin.fill(0);
     $("#closeAll").click();
-    if (n === 1) $("#openAll").click();
+    if (n === 1 || n === 10) $("#openAll").click();
+    booth.underbody(n === 11);
     hood = n === 2 ? 1 : 0;
     detail = n > 0 && n < 4;
     explosion = n === 4 ? 0.85 : 0;
@@ -170,8 +206,24 @@ export function explorer(
     offset.fill(0);
     if (n === 3) offset[1] = 1;
     pose();
-    choose(["FR", "SFR", "ICE", "AXFR", "FR"][n]);
-    if (!detail) highlight(false);
+    choose(
+      [
+        "FR",
+        "SFR",
+        "ICE",
+        "AXFR",
+        "FR",
+        "TG",
+        "FR",
+        "BF",
+        "IP",
+        "IP",
+        "SRR",
+        "PAN",
+        "ICE",
+      ][n],
+    );
+    highlight(false);
     frame();
   };
   for (const [value, part] of parts) select.add(new Option(part.name, value));
@@ -205,6 +257,28 @@ export function explorer(
       o.material = glow.get(source);
     });
   }
+
+  const pointer = document.createElement("div");
+  pointer.id = "leader";
+  pointer.hidden = true;
+  document.body.append(pointer);
+  const mark = V();
+  const outline = new T.Box3();
+  function showLeader() {
+    pointer.hidden = !active || !explosion || !restore.size;
+    if (pointer.hidden) return;
+    const node = parts.get(key)!.node;
+    node.updateWorldMatrix(true, true);
+    outline.setFromObject(node).getCenter(mark);
+    cam.updateMatrixWorld();
+    mark.project(cam);
+    pointer.hidden =
+      Math.abs(mark.x) > 0.9 || Math.abs(mark.y) > 0.86 || Math.abs(mark.z) > 1;
+    pointer.style.left = 50 + 50 * mark.x + "%";
+    pointer.style.top = 50 - 50 * mark.y + "%";
+    pointer.classList.toggle("left", mark.x > 0.07);
+    pointer.textContent = parts.get(key)!.name;
+  }
   const aim = V(),
     eye = V();
   let flying = false;
@@ -217,7 +291,29 @@ export function explorer(
     const rear = key === "TG" || key === "BR";
     const engine = key === "HD" || key === "ICE";
     root.updateWorldMatrix(true, true);
-    if (detail) {
+    const views = [
+      [5.2, 2.05, 4.8, 0, 0.86, 0, 32],
+      [0.02, 1.38, 1.41, 0.28, 0.925, -0.29, 53],
+      [3.11, 2.33, 0.95, 1.5, 0.89, 0, 41],
+      [2.03, 0.88, 2.38, 1.315, 0.454, 0.88, 35],
+      [7.8, 4.79, 7.65, 0, 1.35, 0, 38],
+      [-5.1, 2.05, 4.95, 0, 0.83, 0, 31],
+      [0, 1.15, 7.48, 0, 0.85, 0, 30],
+      [4.09, 1.12, 0, 1.99, 0.687, 0, 43],
+      [0.006, 1.234, -0.37, 0.75, 0.94, -0.16, 57],
+      [0.008, 1.226, 0.362, 0.75, 0.938, 0.15, 57],
+      [-0.59, 1.24, 1.24, -0.61, 0.866, -0.215, 51],
+      [1.59, -4.4, 1.44, 0, 0.2, 0, 47],
+      [3.47, 1.63, 1.24, 1.49, 0.59, 0, 37],
+    ];
+    const n = preset.selectedIndex;
+    if (n >= 0) {
+      const [ex, ey, ez, x, y, z, fov] = views[n];
+      aim.set(x, y, z);
+      eye.set(ex, ey, ez).sub(aim);
+      cam.fov = fov;
+      cam.updateProjectionMatrix();
+    } else if (detail) {
       new T.Box3().setFromObject(part.node).getCenter(aim);
       if (engine) aim.set(1.52, 0.9, 0);
       if (wheel) {
@@ -239,6 +335,11 @@ export function explorer(
       eye
         .set(3.96, 2.36, 5.853)
         .multiplyScalar(1 + explosion * 0.58 + 0.096 * hatch);
+    }
+    if (n === 8 || n === 9) {
+      eye.add(aim);
+      flying = true;
+      return;
     }
     if (portrait) {
       eye.multiplyScalar(Math.max(1, 1.04 / ratio));
@@ -263,6 +364,7 @@ export function explorer(
             ? 0
             : explosion,
         );
+    for (const [id, offset] of seats) parts.get(id)!.node.position.x += offset;
     car.doors.forEach((door, i) => door.move(vehicle.doors[i]));
     car.openHood(hood * 1.144);
     parts.get("TG")!.node.rotation.z = -hatch * 1.72;
@@ -295,19 +397,23 @@ export function explorer(
         ? "Road contact and braking / alloy and rubber / wheel fit / suspension"
         : /^S(F|R)/.test(key)
           ? "Occupant support / fabric and steel / trim / floor rails"
-          : key === "ICE"
-            ? "Drive torque / cast alloy / marriage / front axle"
-            : key === "IP"
-              ? "Driver controls / polymer / trim / steering column"
-              : /glass|windscreen|windshield/i.test(parts.get(key)!.name)
-                ? "Visibility / safety glass / glazing / seals"
-                : key === "HD"
-                  ? "Engine access / coated steel / closures / engine and fenders"
-                  : key === "TG"
-                    ? "Cargo access / coated steel / closures / rear glass"
-                    : key === "PAN"
-                      ? "Cabin support / steel / framing / seat rails"
-                      : "Body protection / coated metal / body shop / adjacent panels";
+          : key === "EX"
+            ? "Exhaust and shielding / steel / marriage / chassis"
+            : key === "GB"
+              ? "Torque conversion / cast alloy / marriage / engine"
+              : key === "ICE"
+                ? "Drive torque / cast alloy / marriage / front axle"
+                : key === "IP" || key === "CON"
+                  ? "Driver controls / polymer / trim / steering column"
+                  : /glass|windscreen|windshield/i.test(parts.get(key)!.name)
+                    ? "Visibility / safety glass / glazing / seals"
+                    : key === "HD"
+                      ? "Engine access / coated steel / closures / engine and fenders"
+                      : key === "TG"
+                        ? "Cargo access / coated steel / closures / rear glass"
+                        : key === "PAN"
+                          ? "Cabin support / steel / framing / seat rails"
+                          : "Body protection / coated metal / body shop / adjacent panels";
     const inspection =
       cycle.phase === "held" || cycle.phase === "repair"
         ? "On hold"
@@ -368,7 +474,10 @@ export function explorer(
     edit();
     frame();
   }
-  $("#structure").onclick = () => structure(!bare);
+  $("#structure").onclick = () => {
+    history.selectedIndex = bare ? 7 : 1;
+    history.dispatchEvent(new Event("change"));
+  };
   function edit() {
     select.value = key;
     highlight(true);
@@ -440,6 +549,13 @@ export function explorer(
         pose();
         edit();
       };
+    } else if (/^S[FR][LR]$/.test(key)) {
+      actions.innerHTML = range(
+        "Seat travel",
+        "travel",
+        ((seats.get(key) ?? 0) + 0.05) / 0.1,
+      );
+      slide("travel", (v) => seats.set(key, 0.1 * v - 0.05));
     } else if (key === "HD" || key === "TG") {
       actions.innerHTML = range(
         "Opening",
@@ -511,25 +627,33 @@ export function explorer(
   };
   $("#focusPart").onclick = () => {
     detail = true;
+    preset.selectedIndex = -1;
     frame();
   };
   $("#homeCar").onclick = () => {
     detail = false;
+    if (preset.selectedIndex === 12) stage(7);
+    preset.selectedIndex = 0;
+    booth.underbody(false);
+    stage(history.selectedIndex);
     frame();
   };
   slide("explode", (v) => {
+    preset.selectedIndex = -1;
     explosion = v;
     detail = false;
     frame();
   });
-  function enter() {
-    if (active || main.hidden) return;
+  function enter(film = false) {
+    if (active || (main.hidden && !film)) return;
+    d.controls.minDistance = 0.23;
+    d.controls.maxPolarAngle = Math.PI - 0.08;
     mode = d.mode;
     playing = cycle.running;
     active = true;
     cycle.running = false;
     main.hidden = true;
-    ui.hidden = false;
+    ui.hidden = film;
     document.body.classList.add("inspecting");
     before.eye.copy(cam.position);
     before.aim.copy(d.controls.target);
@@ -547,7 +671,9 @@ export function explorer(
     root.position.set(0, 0.088, 0);
     root.visible = true;
     car.skid.visible = false;
-    backdrop.visible = true;
+    booth.open();
+    finish = $<HTMLSelectElement>("#paint").value;
+    stage(7);
     cam.fov = 37;
     cam.updateProjectionMatrix();
     detail = false;
@@ -558,12 +684,23 @@ export function explorer(
   }
   function leave() {
     if (!active) return;
-    turning = bulbs.visible = false;
+    d.controls.minDistance = 1.25;
+    d.controls.maxPolarAngle = 1.49;
+    turning = blink = false;
+    seats.clear();
+    cabin.intensity = 0;
+    lighting.beam.emissiveIntensity = 0.09;
+    lighting.brake.emissiveIntensity = 0.24;
+    lighting.turn.emissiveIntensity = 0;
+    booth.underbody(false);
+    for (const b of ui.querySelectorAll("button[aria-pressed]"))
+      b.setAttribute("aria-pressed", "false");
+
     root.rotation.y = 0;
     preset.selectedIndex = 0;
     $("#turn").setAttribute("aria-pressed", "false");
-    $("#lamps").setAttribute("aria-pressed", "false");
     held = undefined;
+    stage(7);
     if (bare) structure(false);
     hood = hatch = 0;
     spin.fill(0);
@@ -574,11 +711,12 @@ export function explorer(
     pose();
     highlight(false);
     active = false;
+    pointer.hidden = true;
     flying = false;
     host.add(root);
     car.skid.visible = true;
     plant.visible = true;
-    backdrop.visible = false;
+    booth.close();
     cam.position.copy(before.eye);
     d.controls.target.copy(before.aim);
     cam.fov = before.fov;
@@ -591,10 +729,11 @@ export function explorer(
     document.body.classList.remove("inspecting");
   }
   $("#leave").onclick = leave;
-  $("#explore").onclick = enter;
+  $("#explore").onclick = () => enter();
   window.addEventListener(
     "keydown",
     (e) => {
+      if (!$("#film").hidden) return;
       if (e.key === "Escape" && active) leave();
       else if (
         e.key.toLowerCase() === "e" &&
@@ -641,7 +780,7 @@ export function explorer(
       return active;
     },
     get moving() {
-      return turning || flying || !!held;
+      return blink || turning || flying || !!held;
     },
     get vehicle() {
       return vehicle;
@@ -650,6 +789,9 @@ export function explorer(
     enter,
     leave,
     update(dt: number) {
+      elapsed += dt;
+      if (blink)
+        lighting.turn.emissiveIntensity = elapsed % 0.82 < 0.41 ? 5 : 0;
       if (turning) root.rotation.y += dt * 0.23;
       if (held) {
         const { door, direction } = held;
@@ -686,9 +828,10 @@ export function explorer(
           flying = false;
         }
       }
+      showLeader();
     },
     dispose() {
-      floor.dispose();
+      booth.dispose();
       glow.forEach((m) => m.dispose());
     },
   };

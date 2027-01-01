@@ -1,4 +1,5 @@
-﻿import * as T from "three";
+import { project, surface } from "./surfaces";
+import * as T from "three";
 import { RoundedBoxGeometry } from "three/addons/geometries/RoundedBoxGeometry.js";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 export const quality = ["low", "medium", "high"].indexOf(
@@ -48,18 +49,7 @@ export const finishes = {
   yellow: standard(gold, 0.21, 0.34),
   marking: standard(0xffc239, 0.04, 0.58),
 };
-const noise = new Uint8Array(128 * 128 * 4);
-for (let i = 0; i < noise.length; i += 4) {
-  noise[i] = 128 + Math.sin(i * 50) * 10;
-  noise[i + 1] = 128 + Math.sin(i * 7) * 10;
-  noise[i + 2] = 254;
-  noise[i + 3] = 255;
-}
-const normal = new T.DataTexture(noise, 128, 128);
-normal.wrapS = normal.wrapT = T.RepeatWrapping;
-normal.repeat.set(80, 40);
-normal.needsUpdate = true;
-finishes.concrete.normalMap = normal;
+
 const materials = new Map<number, T.MeshStandardMaterial>(),
   shapes = new Map<string, T.BufferGeometry>();
 export function standard(color: number, metalness = 0.65, roughness = 0.35) {
@@ -91,8 +81,8 @@ function finish(c: Finish) {
       c,
       c === gold
         ? new T.MeshPhysicalMaterial({
-            color: 0xf5b400,
-            roughness: 0.32,
+            color: 0xea9a09,
+            roughness: 0.49,
             metalness: 0.12,
             clearcoat: quality ? 0.22 : 0,
           })
@@ -226,7 +216,7 @@ coated.onBeforeCompile = (shader) => {
     shader.fragmentShader
       .replace(
         "#include <roughnessmap_fragment>",
-        "float roughnessFactor=surface.y+.017*(fract(sin(dot(gl_FragCoord.xy,vec2(.127,1.913)))*457.2)-.5);",
+        "float roughnessFactor=surface.y;\n#ifdef USE_ROUGHNESSMAP\nroughnessFactor*=texture2D(roughnessMap,vRoughnessMapUv).g*1.18;\n#endif",
       )
       .replace(
         "#include <metalnessmap_fragment>",
@@ -247,8 +237,7 @@ export function bake(p: Part) {
     let mat = o.material as T.Material;
     const g = o.geometry.index ? o.geometry.toNonIndexed() : o.geometry.clone();
     g.applyMatrix4(inverse.clone().multiply(o.matrixWorld));
-    if (!("map" in mat && mat.map) && mat !== finishes.concrete)
-      g.deleteAttribute("uv");
+    if (!("map" in mat && mat.map)) g.deleteAttribute("uv");
     if (
       mat instanceof T.MeshStandardMaterial &&
       (materials.get(mat.color.getHex()) === mat || materials.get(gold) === mat)
@@ -265,6 +254,7 @@ export function bake(p: Part) {
       g.setAttribute("alloy", new T.BufferAttribute(alloys, 2));
       mat = coated;
     }
+    project(g, mat);
     if (!buckets.has(mat)) buckets.set(mat, []);
     buckets.get(mat)!.push(g);
   });
@@ -272,6 +262,14 @@ export function bake(p: Part) {
   buckets.forEach((gs, mat) =>
     mesh(p, gs.length === 1 ? gs[0] : mergeGeometries(gs), mat),
   );
+}
+export function mapFinishes() {
+  surface(finishes.concrete, "IndustrialEpoxy");
+  finishes.concrete.color.set(0x89939b);
+  surface(finishes.glass, "AutomotiveGlass");
+  finishes.glass.opacity = 0.77;
+  surface(finishes.rubber, "AutomotiveTire");
+  surface(coated, "PaintedSteelGraphite");
 }
 const decals = new Map<string, T.MeshBasicMaterial>();
 export function label(

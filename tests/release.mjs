@@ -112,6 +112,32 @@ try {
               line.stations.every((d) => d.node.parent === d.carrier),
             "door guard " + t,
           );
+
+          if (t >= 146.58 && t <= 147.43) {
+            const bounds = new Box3().setFromObject(line.consolePod, true);
+            assert(
+              bounds.min.x > 33.836 &&
+                bounds.max.x < 34.83 &&
+                bounds.min.y > 0.96 &&
+                bounds.max.y < 1.96,
+              "console aperture " + t,
+            );
+          }
+          if (t >= 148)
+            assert(
+              line.consolePod.parent === cell.body,
+              "console attachment " + t,
+            );
+          const tool = new Box3().setFromObject(line.sling, true);
+          if (tool.min.z < -0.69 && tool.max.z > -0.92) {
+            assert(
+              tool.min.x > 33.836 &&
+                tool.max.x < 34.83 &&
+                tool.min.y > 0.96 &&
+                tool.max.y < 1.96,
+              "console gripper aperture " + t,
+            );
+          }
           const boxes = [];
           for (const { seat, start } of line.seats) {
             const box = new Box3().setFromObject(seat, true);
@@ -122,7 +148,14 @@ try {
                 "seat fastening",
               );
             for (const other of boxes)
-              assert(!other.intersectsBox(box), "seat overlap " + t);
+              assert(
+                !other.intersectsBox(box),
+                "seat overlap " +
+                  t +
+                  " " +
+                  seat.name +
+                  JSON.stringify([box, other]),
+              );
             boxes.push(box);
             const near = Math.min(Math.abs(min.z), Math.abs(max.z)),
               far = Math.max(Math.abs(min.z), Math.abs(max.z));
@@ -178,7 +211,7 @@ try {
         "equipped",
       );
 
-      for (let i = 0; i < 1200; i++)
+      for (let i = 0; i < 1350; i++)
         assert(Number.isFinite(cutAt(i / 30).time), "reel");
       cycle.seek(183);
       cycle.inject();

@@ -40,6 +40,8 @@ export function serviceBay(parent: Part, center: number, rear: number) {
         m.makeScale(w, h, d).setPosition(x + step * i, y, z),
       );
     batch.receiveShadow = true;
+    if (mat === finishes.structure)
+      batch.name = center ? "Finishing mesh" : "Press guard mesh";
     bay.add(batch);
   }
   repeat(63, finishes.machined, -15.5, 3.85, 0.94, 0.038, 0.05, 0.55, 0.5);
@@ -71,7 +73,8 @@ export function serviceBay(parent: Part, center: number, rear: number) {
     }
     box(detail, green, x + 2, 1.69, 1.43, 0.16, 0.044, 0.015);
   }
-  for (const x of [-9, 0, 8]) {
+  const rackZ = center ? 2.16 : 1.8;
+  for (const x of center ? [-9, 0, 8] : [-13.8, 0, 8]) {
     for (const s of sides)
       for (const k of sides)
         box(
@@ -79,20 +82,20 @@ export function serviceBay(parent: Part, center: number, rear: number) {
           steel,
           x + s * 1.07,
           1.21,
-          2.16 + k * 0.46,
+          rackZ + k * 0.46,
           0.069,
           2.42,
           0.069,
         );
     for (let j = 0; j < 3; j++) {
-      box(detail, gold, x, 0.28 + j * 0.84, 2.16, 2.2, 0.09, 0.98);
+      box(detail, gold, x, 0.28 + j * 0.84, rackZ, 2.2, 0.09, 0.98);
       for (let i = -1; i <= 1; i++) {
         box(
           detail,
           0x23496c,
           x + 0.655 * i,
           0.54 + j * 0.84,
-          2.16,
+          rackZ,
           0.61,
           0.43,
           0.85,
@@ -103,7 +106,7 @@ export function serviceBay(parent: Part, center: number, rear: number) {
           alu,
           x + 0.655 * i,
           0.585 + j * 0.84,
-          2.592,
+          rackZ + 0.432,
           0.216,
           0.093,
           0.02,
@@ -113,41 +116,15 @@ export function serviceBay(parent: Part, center: number, rear: number) {
   }
   if (!center) detail.position.z = -0.46;
   bake(detail);
-  const fence = group(bay);
+  const fence = group(bay),
+    fenceZ = center ? 3.35 : 1.99;
+  fence.name = center ? "Finishing guard" : "Press rear guard";
   for (const x of center === 0 ? [-6, 5, 12] : [-14, -6, 5, 13]) {
-    repeat(
-      33,
-      finishes.structure,
-      x,
-      0.86,
-      center === 0 ? 2.56 : 3.35,
-      0.012,
-      1.5,
-      0.016,
-      0.07,
-    );
+    repeat(33, finishes.structure, x, 0.86, fenceZ, 0.012, 1.5, 0.016, 0.07);
     for (let i = 0; i < 12; i++)
-      box(
-        fence,
-        ink,
-        x + 1.12,
-        0.173 + i * 0.12,
-        center === 0 ? 2.56 : 3.35,
-        2.28,
-        0.014,
-        0.015,
-      );
+      box(fence, ink, x + 1.12, 0.173 + i * 0.12, fenceZ, 2.28, 0.014, 0.015);
     for (const s of [0, 2.24])
-      box(
-        fence,
-        gold,
-        x + s,
-        0.84,
-        center === 0 ? 2.56 : 3.35,
-        0.059,
-        1.68,
-        0.055,
-      );
+      box(fence, gold, x + s, 0.84, fenceZ, 0.059, 1.68, 0.055);
   }
   bake(fence);
 }

@@ -1,4 +1,6 @@
-﻿import * as T from "three";
+import { finishes } from "./parts";
+import { pbr } from "./surfaces";
+import * as T from "three";
 import {
   group,
   mesh,
@@ -156,26 +158,22 @@ export function warehouse(parent: Part, config = layout, structural = false) {
     floor = group(root),
     services = group(root),
     roof = group(root);
-  box(
-    floor,
-    new T.MeshStandardMaterial({
-      color: 0x3b444c,
-      roughness: 0.93,
-      metalness: 0.02,
-    }),
-    0,
-    -0.073,
-    0,
-    w,
-    0.14,
-    d,
-  );
+  box(floor, finishes.concrete, 0, -0.073, 0, w, 0.14, d);
   for (let i = -15; i <= 15; i += 3)
     box(floor, ink, i, -0.001, 0, 0.014, 0.005, d);
   for (let i = -9; i <= 9; i += 3)
     box(floor, ink, 0, -0.001, i, w, 0.005, 0.016);
   for (const k of sides) {
-    box(floor, 0x253f41, 0, -0.002, k * 4, w - 0.2, 0.006, 1.05);
+    box(
+      floor,
+      pbr("PaintedConcrete", 0x3f7574),
+      0,
+      -0.002,
+      k * 4,
+      w - 0.2,
+      0.006,
+      1.05,
+    );
     for (const z of [3.44, 4.55])
       box(floor, gold, 0, 0.005, k * z, w - 0.15, 0.006, 0.044);
     for (let j = -15; j <= 15; j += 5)
@@ -320,23 +318,23 @@ export function warehouse(parent: Part, config = layout, structural = false) {
         );
     }
   }
-  // Service catwalk and railings behind the segregated process cells.
-  box(services, steel, -6, 1.345, -9.224, 15, 0.119, 1.164);
-  for (let i = -13; i < 2; i++)
-    box(services, gold, i, 1.931, -8.67, 0.053, 1.132, 0.051);
-  box(services, gold, -6, 2.46, -8.67, 15, 0.06, 0.06);
-  for (let j = 0; j < 7; j++)
-    box(
-      services,
-      steel,
-      1.596 + j * 0.259,
-      1.287 - j * 0.184,
-      -9.21,
-      0.27,
-      0.072,
-      1.036,
-    );
   if (!structural) {
+    // Service catwalk and railings behind the segregated process cells.
+    box(services, steel, -6, 1.345, -9.224, 15, 0.119, 1.164);
+    for (let i = -13; i < 2; i++)
+      box(services, gold, i, 1.931, -8.67, 0.053, 1.132, 0.051);
+    box(services, gold, -6, 2.46, -8.67, 15, 0.06, 0.06);
+    for (let j = 0; j < 7; j++)
+      box(
+        services,
+        steel,
+        1.596 + j * 0.259,
+        1.287 - j * 0.184,
+        -9.21,
+        0.27,
+        0.072,
+        1.036,
+      );
     guard(floor, -12, -3.057, 5.57);
     guard(floor, 0.28, -3.057, 5.65);
     const transfer = group(floor, 13.86, 0, -2.48);

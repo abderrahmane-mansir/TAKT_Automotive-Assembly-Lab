@@ -1,16 +1,39 @@
-# TAKT 1.0 - Automotive Assembly Intelligence
+# TAKT 2.0 - Automotive Assembly Intelligence
 
 A 192-second interactive production line and a modular Vehicle Explorer by Abderrahmane MANSIR. The application runs locally in a WebGL 2 browser. All telemetry and fault scenarios are simulated.
 
 ## Run
 
-Use Node 22.18+ or 24+ and npm. Run `npm ci` then `npm run dev`. Open the URL Vite prints. Run `npm run build` to produce a static site in `dist/` and `npm run preview` to test it over HTTP. Keep models.json and the assets folder with the build. Python is only required to retrain.
+Use Node 22.18+ or 24+ and npm. Run `npm ci` then `npm run dev`. Open the URL Vite prints. Run `npm run build` to produce a static site in `dist/` and `npm run preview` to test it over HTTP. Keep models.json and the assets folder with the build. Python is optional for rebuilding art or retraining models.
 
 - **Full Line** opens by default. Drag the timeline or use Settings to jump to a station. The old assembly link opens Full Line. Choose Performance, Balanced or Ultra in Settings. Changing quality reloads the page.
 - **Vehicle Explorer** pauses production. Use the studio presets, drag to orbit, pick a component or select it from the menu. The mechanical view separates the right front wheel. Exit returns to the line.
 - **Intelligence** overlays the factory. Choose Spot welding in Settings, select BIW 0 in the scene or menu and inject degradation. Watch synthetic vibration and temperature rise. Review the model outputs, then use Maintenance to suspend line progress and simulate a three-second service. The diagnostic clock can run while playback is paused.
-- **Showcase** plays one 40-second edit. Space toggles playback, E toggles Explorer, S toggles Showcase, F toggles fullscreen, and Escape exits a presentation. V follows the body, R resets the camera and H hides the interface.
-- For fixed-step recording, start the production preview on localhost port 4173, install Playwright Chromium with `npx playwright install chromium`, set FFMPEG to a VP9-capable executable if needed, then run `npm run record`. This renders 1,200 frames at 1920 x 1080 and 30 fps. The encoder refuses to overwrite TAKT-showcase.webm.
+- **Showcase** plays one 45-second edit. Space toggles playback, E toggles Explorer, S toggles Showcase, F toggles fullscreen, and Escape exits a presentation. V follows the body, R resets the camera and H hides the interface.
+- For fixed-step recording, start the production preview on localhost port 4173, install Playwright Chromium with `npx playwright install chromium`, set FFMPEG to a VP9-capable executable if needed, then run `npm run record`. This renders 1,350 frames at 1920 x 1080 and 30 fps. The encoder refuses to overwrite TAKT-showcase.webm.
+
+## Visual inspection
+
+[Open the comparison sheet](docs/visual/comparison.jpg) for matched V1 and V2 views. The [press](docs/visual/after/press.jpg) is an additional clearance view. See the [asset credits and reproduction commands](ASSET_CREDITS.md).
+
+- In Settings, select Press and scrub the first 24 seconds. The side guards stop short of the roller bed. The press operator cycles the controls as each blank feeds.
+- Follow the inspector at 85-95 seconds and trim operator at 144-155. The two walking routes use obstacle checks, steps based on distance, planted feet and timed turns. Wheel delivery starts at 158 seconds.
+- Press E to open the studio. Try the inspection views, paint swatches and light switches. Select a component for its controls. The history selector reconfigures the same vehicle assembly for eight milestones. Picking a component in the exploded view shows its label.
+- Enable Presentation in Settings to keep the display's full pixel ratio during motion. Add `?perf` to the page address for frame statistics. Run `node tests/measure.mjs` on the development server for a short synchronized renderer sample.
+- Run `node tests/visual.mjs after` and `node tests/sheet.mjs before after` to refresh the current views and comparison. The baseline files were captured from V1 before the visual work. The script uses fixed camera positions and a 1440 x 900 viewport.
+
+## Rendering sample
+
+Playwright Chromium identified ANGLE Vulkan SwiftShader (Subzero), a CPU implementation. Both samples used 1440 x 900 with Presentation enabled. On Balanced, the development page reached its first synchronized frame after 25.05 s. Eighteen local art resources, including fifteen WebP maps, transferred 6,222,140 bytes of encoded payload. Performance reached that frame after 10.14 s and loaded eight art resources (2,882,738 bytes), including six maps. Payload figures exclude scripts and model predictions. Run `node tests/measure.mjs --performance` to test the lighter preset.
+
+| View | FPS | ms/frame | Draw calls | Triangles | Resident textures |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Balanced, factory overview | 0.12 | 8246.7 | 602 | 864,352 | 27 |
+| Balanced, studio | 0.11 | 9391.1 | 220 | 445,650 | 31 |
+| Performance, factory overview | 0.77 | 1299.0 | 337 | 252,381 | 18 |
+| Performance, studio | 0.83 | 1204.7 | 204 | 254,942 | 20 |
+
+Each timing covers six frames after one warm-up, with a pixel readback per frame. Counts use Three.js renderer statistics for the last draw. Reflections and shadows can involve additional passes. Software playback was too slow for live inspection at this resolution. Hardware GPU performance remains unmeasured. Use a hardware-accelerated WebGL 2 browser for interactive viewing.
 
 ## Synthetic telemetry and evaluation
 

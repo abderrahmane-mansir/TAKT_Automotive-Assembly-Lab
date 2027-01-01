@@ -38,7 +38,7 @@ try {
   );
   const exit = once(ff, "close");
   try {
-    for (let i = 0; i < 1200; i++) {
+    for (let i = 0; i < 1350; i++) {
       await p.evaluate((i) => window.renderFrame(i), i);
       const data = await p.screenshot({ type: "jpeg", quality: 96 });
       if (ff.exitCode !== null) throw Error("Encoder stopped");

@@ -12,11 +12,11 @@ try {
   await p.waitForSelector("[data-ready]", { timeout: 150000 });
   const result = await p.evaluate(() => {
     const canvas = document.querySelector("canvas");
-    const t = window.renderFrame(1040);
+    const t = window.renderFrame(1100);
     const alarm = document
       .querySelector("#health")
       .textContent.includes("Anomaly detected");
-    const end = window.renderFrame(1199);
+    const end = window.renderFrame(1349);
     const credits = document
       .querySelector("#film")
       .classList.contains("credits");
@@ -26,7 +26,7 @@ try {
       alarm,
       credits,
       end > 191,
-      t === window.renderFrame(1040),
+      t === window.renderFrame(1100),
     ];
   });
   console.log(result, errors);

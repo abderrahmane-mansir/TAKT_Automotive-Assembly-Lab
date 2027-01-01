@@ -13,16 +13,16 @@ const cuts = [
   [23, 146.45, 151.8, 14],
   [26, 152, 155, 10],
   [27.4, 158, 163.4, 15],
-  [29, 164, 167.6, 16],
-  [30.6, 178, 181, 16],
-  [32, 60, 63, 4],
-  [36, 188, 192, 17],
+  [30, 164, 167.6, 16],
+  [32, 178, 181, 16],
+  [34, 60, 63, 4],
+  [38, 188, 192, 17],
 ];
 export function cutAt(seconds: number) {
   let i = 0;
   while (i + 1 < cuts.length && seconds >= cuts[i + 1][0]) i++;
   const [start, a, b, view] = cuts[i],
-    u = (seconds - start) / ((cuts[i + 1]?.[0] ?? 40) - start);
+    u = (seconds - start) / ((cuts[i + 1]?.[0] ?? 45) - start);
   return { time: a + (b - a) * u, view, u };
 }
 export function compose(d: Director, t: number, view: number, u: number) {

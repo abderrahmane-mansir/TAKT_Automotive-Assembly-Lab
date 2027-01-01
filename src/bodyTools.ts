@@ -63,7 +63,8 @@ export function infrastructure(scene: Part) {
     stops: number[][] = [];
   for (const [a, b, y, z] of [
     [-14, 15, 0.39, 0],
-    [-14, 9, 0.86, -6],
+    [-14, -11.53, 0.86, -6],
+    [-8.47, 9, 0.86, -6],
   ]) {
     for (let x = a; x <= b; x += 0.247) rollers.push([x, y, z]);
     for (const s of sides) {
@@ -79,7 +80,8 @@ export function infrastructure(scene: Part) {
         0.015,
       );
       for (let x = a; x <= b; x += 1.18) {
-        posts.push([x, y - 0.26, z + s * 0.87]);
+        if (z === 0) posts.push([x, 0.153, s * 0.87]);
+        else box(fixed, dark, x, 0.39, z + s * 0.87, 0.103, 0.78, 0.103);
         bolts.push([x, y + 0.103, z + s * 0.906]);
       }
     }
@@ -89,7 +91,7 @@ export function infrastructure(scene: Part) {
     steel,
     rollers,
   );
-  instances(new T.BoxGeometry(0.103, 0.65, 0.103), dark, posts);
+  instances(new T.BoxGeometry(0.103, 0.306, 0.103), dark, posts);
   instances(new T.CylinderGeometry(0.031, 0.031, 0.034, 6), alu, bolts);
   const skid = group(scene);
   for (const s of sides) {
@@ -136,10 +138,24 @@ export function infrastructure(scene: Part) {
     for (const s of sides)
       box(fixed, gold, x, 0.006, s * 4.85, 4.85, 0.009, 0.052);
   }
-  for (let i = 0; i < 17; i++) {
-    box(fixed, steel, -12 + i * 1.55, 0.423, -3.78, 0.052, 0.846, 0.052);
-    box(fixed, gold, -12 + i * 1.55, 0.836, -3.78, 1.55, 0.048, 0.046);
+  // Keep the press controls and the three transverse transfer lanes open.
+  const frontGuard = group(scene);
+  frontGuard.name = "Press aisle guard";
+  for (const [lo, hi] of [
+    [-7.85, -4.4],
+    [0.45, 2.9],
+    [9.6, 12.88],
+  ]) {
+    for (const x of [lo, (lo + hi) / 2, hi]) {
+      box(frontGuard, steel, x, 0.52, -4.76, 0.06, 1.04, 0.06);
+      box(frontGuard, dark, x, 0.035, -4.76, 0.16, 0.07, 0.18);
+    }
+    for (const y of [0.15, 0.56, 1.04])
+      box(frontGuard, gold, (lo + hi) / 2, y, -4.76, hi - lo, 0.047, 0.053);
+    for (let x = lo + 0.12; x < hi - 0.06; x += 0.12)
+      box(frontGuard, ink, x, 0.594, -4.76, 0.012, 0.875, 0.013);
   }
+  bake(frontGuard);
   for (const x of [-8.21, -5.79, -3.65, 1.65]) {
     box(
       fixed,
@@ -159,7 +175,7 @@ export function infrastructure(scene: Part) {
   ] as const)
     terminal(fixed, x, z, id);
   bake(fixed);
-  skid.name="Body skid";
+  skid.name = "Body skid";
   return (t: number) => {
     skid.position.x = bodyX(t);
     const state = positionsAt(t);
@@ -176,11 +192,12 @@ export function press(scene: Part) {
     feed = group(scene, -10, 0, -6);
   box(p, dark, 0, 0.288, 0, 3.45, 0.569, 3.24, 0.047);
   box(p, steel, 0, 0.713, 0, 2.69, 0.363, 2.35, 0.033);
+  for (const s of sides) box(p, steel, s * 1.24, 0.941, 0, 0.44, 0.104, 1.88);
   box(p, ink, 0, 0.951, 0, 2.04, 0.129, 2.06);
   for (const s of sides) {
     for (const k of sides) {
       box(p, 0x31526d, s * 1.382, 2.31, k * 1.29, 0.373, 4.17, 0.374, 0.046);
-      cyl(p, alu, s * 1.117, 2.5, k * 1.039, 0.068, 3.09);
+      cyl(p, alu, s * 1.125, 2.5, k * 1.203, 0.068, 3.09);
       box(p, gold, s * 1.375, 0.796, k * 1.29, 0.398, 0.469, 0.406);
       for (let j = 0; j < 5; j++)
         cyl(p, alu, s * 1.37, 1.268 + j * 0.54, k * 1.48, 0.035, 0.028, "z", 6);
@@ -215,10 +232,17 @@ export function press(scene: Part) {
     "#ffb300",
     "#12161b",
   );
-  for (const s of sides) {
-    box(feed, steel, -1.862, 1.018, s * 0.489, 2.091, 0.059, 0.068);
-    box(feed, gold, -0.884, 1.079, s * 0.489, 0.111, 0.139, 0.149);
-  }
+
+  // The pusher rides above the remaining stack. Only the toe touches the top blank.
+  const rods = sides.map((s) => {
+    const z = s * 0.489;
+    box(p, dark, -4.85, 0.515, z, 0.215, 1.03, 0.161, 0.012);
+    box(p, steel, -4.85, 0.04, z, 0.52, 0.08, 0.433);
+    cyl(p, 0x31526d, -4.83, 1.174, z, 0.112, 1.114, "x");
+    cyl(p, gold, -4.269, 1.174, z, 0.09, 0.053, "x");
+    box(feed, gold, -0.88, 1.132, z, 0.11, 0.157, 0.128, 0.011);
+    return cyl(scene, alu, -14, 1.174, -6 + z, 0.041, 1, "x");
+  });
   for (let i = 0; i < 18; i++)
     box(p, dark, -1.134 + i * 0.133, 1.32, -1.518, 0.017, 1.52, 0.017);
   for (const y of [0.65, 2.08]) box(p, gold, 0, y, -1.52, 2.56, 0.061, 0.062);
@@ -227,7 +251,16 @@ export function press(scene: Part) {
     const u = t < 24 ? t % 8 : 0;
     slide.position.y =
       2.49 - 1.514 * (ease(u, 2.3, 3.36) - ease(u, 4.05, 5.12));
-    feed.position.x = -13.25 + 3.25 * (ease(u, 0, 1.62) - ease(u, 1.65, 2.25));
+    const pickup = t >= 8 && t < 16 ? 0.225 : 0;
+    feed.position.x =
+      -13.25 +
+      pickup * ease(u, 0, 0.2) * (1 - ease(u, 1.65, 2.25)) +
+      3.25 * (ease(u, 0, 1.62) - ease(u, 1.65, 2.25));
+    const end = feed.position.x - 0.92;
+    for (const rod of rods) {
+      rod.scale.y = end + 14.26;
+      rod.position.x = (end - 14.26) / 2;
+    }
   };
 }
 // Transverse vacuum bridge. Telescoping piston follows the carrier between stops.

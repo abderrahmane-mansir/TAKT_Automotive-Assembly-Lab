@@ -249,6 +249,30 @@ export function robot(
   cyl(wrist, alu, 0, -0.274, 0, 0.133, 0.044);
   bake(wrist);
   const spindle = group(wrist);
+  // Tool changer with a keyed bolt circle and twin air feeds.
+  cyl(spindle, steel, 0, -0.266, 0, 0.133, 0.029);
+  cyl(spindle, ink, 0, -0.295, 0, 0.122, 0.029);
+  for (let i = 0; i < 8; i++)
+    cyl(
+      spindle,
+      alu,
+      0.108 * Math.cos((i * Math.PI) / 4),
+      -0.315,
+      0.108 * Math.sin((i * Math.PI) / 4),
+      0.009,
+      0.014,
+      "y",
+      6,
+    );
+  for (const k of sides) {
+    cyl(spindle, 0xb67937, 0.064 * k, -0.226, 0.104, 0.021, 0.076, "z", 6);
+    tube(spindle, k > 0 ? 0x27547a : ink, 0.011, [
+      [0.064 * k, -0.226, 0.137],
+      [0.065 * k, -0.293, 0.168],
+      [0.056 * k, -0.37, 0.138],
+      [0.056 * k, -0.373, 0.067],
+    ]);
+  }
   if (tool === "weld") {
     box(spindle, dark, 0, -0.385, 0, 0.159, 0.191, 0.156, 0.026);
     tube(spindle, steel, 0.039, [

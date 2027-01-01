@@ -1,3 +1,4 @@
+import { surfaces, disposeSurfaces } from "./surfaces";
 import { signals } from "./signals";
 import { serviceBay } from "./services";
 import { grade } from "./grade";
@@ -11,8 +12,8 @@ import { group } from "./parts";
 import { explorer } from "./explorer";
 import { studio } from "./studio";
 import { intelligence } from "./intelligence";
-import { Cycle } from "./simulation";
-import { quality } from "./parts";
+import { Cycle, ease } from "./simulation";
+import { quality, mapFinishes } from "./parts";
 import { Director } from "./director";
 import { $, interfaceFor } from "./ui";
 
@@ -29,7 +30,18 @@ async function boot() {
     );
   await stage(1, "Loading materials…");
   const { scene, renderer, camera, dispose, sun } = await studio();
-  await uniform();
+  await Promise.all([
+    uniform(quality === 0),
+    surfaces(
+      renderer,
+      (n) => {
+        $("#stage").textContent =
+          "Finishing surfaces " + Math.round(n * 100) + "%";
+      },
+      quality === 0,
+    ),
+  ]);
+  mapFinishes();
   const post =
     quality === 2 && renderer.extensions.has("EXT_color_buffer_float")
       ? grade(renderer, camera)
@@ -74,7 +86,7 @@ async function boot() {
     cars.terminal,
     cycle,
     director,
-    renderer.domElement,
+    renderer,
   );
   const intel = await intelligence(
     plant,
@@ -99,7 +111,23 @@ async function boot() {
   const record = params.has("record"),
     film = $("#film");
   let reel = -1;
-  const cap = record ? 1 : Math.min(devicePixelRatio, quality === 2 ? 2 : 1.25);
+  const present = $<HTMLInputElement>("#presentation");
+  present.checked =
+    record ||
+    params.has("presentation") ||
+    localStorage.getItem("presentation") === "on";
+  present.onchange = () => {
+    localStorage.setItem("presentation", present.checked ? "on" : "off");
+    cap = resolutionLimit();
+    ratio = cap;
+    resize();
+  };
+  function resolutionLimit() {
+    if (record) return 1;
+    if (present.checked) return devicePixelRatio;
+    return Math.min(devicePixelRatio, quality === 2 ? 2 : 1.25);
+  }
+  let cap = resolutionLimit();
   let ratio = cap,
     last = 0,
     frames = 0,
@@ -124,6 +152,7 @@ async function boot() {
 
   const main = $("main");
   function show(active: boolean) {
+    if (bench.active && reel >= 0) bench.leave();
     if (bench.active || cycle.locked) return;
     reel = active ? 0 : -1;
     film.hidden = !active;
@@ -165,19 +194,44 @@ async function boot() {
       !cycle.running &&
       !bench.moving &&
       (bench.active || !intel.moving) &&
-      (reel < 0 || reel >= 40) &&
+      (reel < 0 || reel >= 45) &&
       fixed === undefined
     )
       return;
     dirty = false;
-    if (bench.active) bench.update(dt);
-    else {
+    if (reel >= 0) {
+      reel = fixed ?? Math.min(45, reel + dt);
+      film.classList.toggle("credits", reel >= 43);
+      if (reel < 38 && bench.active) {
+        bench.leave();
+        main.hidden = true;
+        director.controls.enabled = false;
+      }
+      if (reel >= 38) {
+        if (!bench.active) bench.enter(true);
+        cycle.time = cutAt(reel).time;
+        intel.update(0, reel);
+      }
+    }
+    if (bench.active) {
+      bench.update(dt);
+      if (reel >= 38) {
+        const u = ease(reel, 38, 43);
+        director.controls.target.set(0, 0.83, 0);
+        camera.position
+          .set(5.68 - 2.68 * u, 1.4 - 0.84 * u, 3.69 + 2.8 * u)
+          .multiplyScalar(Math.max(1, 1.49 / camera.aspect))
+          .add(director.controls.target);
+        camera.fov = 29;
+        camera.lookAt(director.controls.target);
+        camera.updateProjectionMatrix();
+      }
+    } else {
       if (reel >= 0) {
-        reel = fixed ?? Math.min(40, reel + dt);
         const cut = cutAt(reel);
         director.station = cut.view === 0 ? 0 : 4;
         cycle.time = cut.time;
-        film.classList.toggle("credits", reel >= 36);
+
         compose(director, cycle.time, cut.view, cut.u);
       } else {
         if (!intel.servicing) cycle.advance(dt);
@@ -205,6 +259,7 @@ async function boot() {
           director.mode === "Orbit" ||
           director.station === 0;
         hall.root.visible = structure.visible;
+        line.nearWall.visible = camera.position.z < 7.9;
       }
       telemetry.update();
       intel.update(dt, reel);
@@ -251,6 +306,7 @@ async function boot() {
         ].join("\n");
       if (
         !record &&
+        !present.checked &&
         quality !== 2 &&
         (cycle.running || reel >= 0) &&
         ((ms > 42 && ratio > 0.67) || (ms < 22 && ratio < cap))
@@ -273,6 +329,7 @@ async function boot() {
       cancelAnimationFrame(raf);
       post?.dispose();
       disposeAssets();
+      disposeSurfaces();
       bench.dispose();
       director.controls.dispose();
       dispose();

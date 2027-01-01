@@ -2,20 +2,21 @@
   box-sizing: border-box;
 }
 :root {
-  --gold: #f5b400;
-  --white: #f5f7fa;
-  --grey: #9fa9b5;
-  --green: #35e6a1;
+  --gold: #ffb800;
+  --white: #eceef1;
+  --grey: #858d99;
+  --green: #45cd91;
   --edge: clamp(16px, 3vw, 60px);
   color-scheme: dark;
 }
 body {
   margin: 0;
   overflow: hidden;
-  background: #050608;
+  background: #08090b;
   color: var(--white);
   font:
-    14px Arial,
+    14px "Segoe UI",
+    Arial,
     sans-serif;
 }
 canvas {
@@ -704,7 +705,7 @@ aside,
 }
 #lineHome {
   margin-left: auto;
-  color: #f5b400;
+  color: #ffb800;
 }
 #explore {
   margin-left: 0;
@@ -714,7 +715,7 @@ aside,
 }
 button[aria-pressed="true"],
 #bench button[aria-pressed="true"] {
-  color: #f5b400;
+  color: #ffb800;
 }
 #health {
   position: fixed;
@@ -745,7 +746,7 @@ button[aria-pressed="true"],
 }
 #health strong,
 #health small {
-  color: #f5b400;
+  color: #ffb800;
 }
 #health button {
   min-height: 28px;
@@ -818,5 +819,146 @@ button[aria-pressed="true"],
   #health.demo {
     top: 4%;
     max-height: 92vh;
+  }
+}
+
+#bench,
+#tools,
+#health {
+  border: 1px solid #363b43;
+  background: #101216f7;
+  box-shadow: 0 7px 35px #0004;
+  scrollbar-width: thin;
+  scrollbar-color: #48505a transparent;
+}
+#bench button,
+#tools button {
+  background: #191c21;
+  border: 1px solid #2d333b;
+  border-radius: 2px;
+  font-weight: 500;
+}
+#bench button:hover,
+#tools button:hover {
+  background: #242930;
+}
+#bench select,
+#tools select {
+  background: #191c21;
+  border: 1px solid #343941;
+  padding: 0 6px;
+  font-size: 12px;
+}
+#bench .pair button {
+  min-width: 0;
+  padding: 0 3px;
+}
+#bench #finishes {
+  display: grid;
+  grid-template-columns: repeat(6, 1fr);
+  gap: 5px;
+  margin: 7px 0;
+}
+#bench #finishes button {
+  min-height: 24px;
+  width: auto;
+  background:
+    linear-gradient(157deg, #ffffff47, transparent 42%, #0004), var(--swatch);
+  border: 1px solid #ffffff4a;
+}
+#bench #finishes [aria-pressed="true"] {
+  outline: 1px solid var(--gold);
+  outline-offset: 1px;
+}
+#paintName {
+  font:
+    11px/1.5 Consolas,
+    monospace;
+  letter-spacing: 0.05em;
+  color: #ccd2db;
+}
+#bench #spec {
+  font-size: 11px;
+  color: #aeb5be;
+}
+#bench #inspectTitle {
+  border-bottom: 1px solid #303741;
+  padding-bottom: 6px;
+}
+#presentation {
+  width: 16px;
+  accent-color: var(--gold);
+}
+#leader {
+  position: fixed;
+  pointer-events: none;
+  transform: translate(29px, -44px);
+  background: #101216e8;
+  border-bottom: 1px solid var(--gold);
+  font:
+    11px/24px Consolas,
+    monospace;
+  padding: 0 8px;
+}
+#leader.left {
+  transform: translate(calc(-100% - 29px), -44px);
+}
+#leader:before {
+  content: "";
+  position: absolute;
+  right: 100%;
+  bottom: -1px;
+  width: 35px;
+  height: 1px;
+  background: var(--gold);
+  transform-origin: right;
+  transform: rotate(-34deg);
+}
+#leader.left:before {
+  left: 100%;
+  transform-origin: left;
+  transform: rotate(34deg);
+}
+@media (min-aspect-ratio: 11/10) {
+  #bench {
+    width: clamp(262px, 22vw, 310px);
+    top: 50%;
+    max-height: 95dvh;
+  }
+  #bench select {
+    margin: 4px 0;
+    min-height: 31px;
+  }
+  #bench button,
+  #bench label {
+    min-height: 31px;
+  }
+}
+@media (max-aspect-ratio: 11/10) {
+  #bench {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    overflow: auto;
+  }
+  #bench #actions,
+  #bench #inspectTitle,
+  #bench .pair:has(#signal),
+  #bench #spec {
+    grid-column: 1/-1;
+    grid-row: auto;
+  }
+  #bench #finishes {
+    gap: 3px;
+  }
+  #bench #paintName {
+    align-self: center;
+  }
+  #bench #inspectTitle {
+    position: sticky;
+    top: -9px;
+    background: #101216;
+    z-index: 1;
+  }
+  #leader {
+    display: none;
   }
 }
