@@ -11,9 +11,12 @@ const cuts = [
   [18, 123, 131.1, 13],
   [22, 144, 146, 16],
   [23, 146.45, 151.8, 14],
-  [26, 152, 155, 10],
-  [27.4, 158, 163.4, 15],
-  [30, 164, 167.6, 16],
+  [26, 151.8, 153.55, 10],
+  [26.75, 153.58, 157.72, 18],
+  [28.45, 157.75, 159.2, 19],
+  [29.12, 159.2, 161.1, 10],
+  [30, 161.1, 163.65, 15],
+  [31, 164, 167.6, 16],
   [32, 178, 181, 16],
   [34, 60, 63, 4],
   [38, 188, 192, 17],
@@ -53,6 +56,8 @@ export function compose(d: Director, t: number, view: number, u: number) {
     aim(x, 1.55, 0, 3.35 - drift, 2.75 + drift * 0.42, 5.85);
   else if (view === 14)
     aim(x + 0.12, 1.49, 1.58, 2.75 - drift * 0.83, 1.73, 4.29);
+  else if (view === 18) aim(x + 1.13, 1.3, 0, 1.32 - drift * 0.36, 0.31, 3.03);
+  else if (view === 19) aim(x + 0.3, 1.34, 0.25, -0.38, 0.44, 1.7);
   else if (view === 15)
     aim(x + 1.325, 1.04, 1.44, 2.44 - 0.25 * drift, 1.18, 1.26);
   else if (view === 16) aim(x + 0.5, 1.4, 0, 4.6, 2.21, 6.5);
@@ -65,21 +70,15 @@ export function compose(d: Director, t: number, view: number, u: number) {
   cam.updateProjectionMatrix();
 }
 export function liveView(t: number) {
-  return t < 113
-    ? 12
-    : t < 141
-      ? 13
-      : t < 144
-        ? 10
-        : t < 153
-          ? 14
-          : t < 158
-            ? 10
-            : t < 164
-              ? 15
-              : t < 172
-                ? 10
-                : t < 185
-                  ? 16
-                  : 17;
+  if (t < 113) return 12;
+  if (t < 141) return 13;
+  if (t < 144) return 10;
+  if (t < 151.8) return 14;
+  if (t < 153.58) return 10;
+  if (t < 157.75) return 18;
+  if (t < 159.2) return 19;
+  if (t < 161.1) return 10;
+  if (t < 164) return 15;
+  if (t < 172) return 10;
+  return t < 185 ? 16 : 17;
 }

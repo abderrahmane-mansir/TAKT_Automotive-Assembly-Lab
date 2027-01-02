@@ -45,6 +45,7 @@ export class Cycle {
     return this.structural ? 184 : 90;
   }
   loop = 0;
+  repeat = false;
   time = 0;
   running = true;
   speed = 1;
@@ -122,10 +123,14 @@ export class Cycle {
         const [a, b] = intervals[this.loop];
         if (this.time >= b) this.time = a + ((this.time - a) % (b - a));
       } else if (this.time >= this.end) {
+        const carry = this.time % this.end;
         this.time = this.end;
         this.record("INSPECTION_COMPLETED", "pass");
         this.record("VEHICLE_EXITED", "pass");
-        this.running = false;
+        // Repeat this unit as a demonstration. Preserve inspection holds
+        // and the original event history across replays.
+        if (this.repeat && this.phase === "normal") this.time = carry;
+        else this.running = false;
       }
       return;
     }

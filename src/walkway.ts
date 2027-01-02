@@ -147,9 +147,7 @@ export function walkway(
     );
   }
   const length = arc[arc.length - 1],
-    p = V(),
-    ahead = V(),
-    behind = V();
+    p = V();
   function at(distance: number, out: T.Vector3) {
     const d = T.MathUtils.clamp(distance, 0, length);
     let i = 1;
@@ -163,79 +161,45 @@ export function walkway(
       T.MathUtils.lerp(a[1], b[1], f),
     );
   }
-  function heading(d: number) {
-    at(d + 0.21, ahead);
-    at(d - 0.21, behind);
-    return Math.atan2(behind.x - ahead.x, behind.z - ahead.z);
+  const sample = (f:number) => at(f*length,p);
+  // The two work platforms start with a short lateral clearance step.
+  // Lead with the outside foot, bring the other alongside, then advance.
+  // Reverse the same placements to step away without spinning by the cabinet.
+  const side = Math.sign(curve[curve.length-1][0]-curve[0][0]) || 1;
+  const turn = Math.min(length,Math.abs(curve[curve.length-1][0]-curve[0][0]));
+  const advance = Math.max(1,Math.ceil((length-turn)/.335));
+  const marks = [0,0];
+  if(turn>.1) marks.push(turn*.63,turn*.54);
+  for(let j=1;j<=advance;j++)marks.push(turn+(length-turn)*j/advance);
+  marks.push(length);
+  const steps=marks.length-2;
+  const contacts=marks.map(d=>at(d,V()));
+  const mid=(i:number)=> {
+    i=T.MathUtils.clamp(i,0,steps);
+    return (marks[i]+marks[i+1])*.5;
   }
-  const sample = (f: number) => at(f * length, p);
-  const steps = Math.max(2, Math.ceil(length / 0.47)),
-    a = V(),
-    b = V();
-  function journey(
-    t: number,
-    depart: number,
-    arrive: number,
-    leave: number,
-    home: number,
-  ) {
-    const back = t >= leave;
-    const from = back ? leave + 0.86 : depart + 0.44,
-      to = back ? home - 0.44 : arrive;
-    const u = T.MathUtils.clamp((t - from) / (to - from), 0, 1);
-    // Trapezoidal speed profile with short acceleration and braking ramps.
-    const dist =
-      (u < 0.16
-        ? (u * u) / 0.32
-        : u > 0.84
-          ? 0.84 - (1 - u) ** 2 / 0.32
-          : u - 0.08) / 0.84;
-    const station = length * (back ? 1 - dist : dist),
-      turn = heading(0) > 0 ? -Math.PI : Math.PI;
-    const pivot = back ? e(t, leave, from) : e(t, depart, from);
-    const settle = back ? e(t, to, home) : 0;
-    const yaw = length
-      ? (heading(station) + (back ? turn : 0)) * pivot * (1 - settle)
-      : 0;
-    const gait = dist * steps,
-      stride = length ? e(u, 0, 0.13) * (1 - e(u, 0.87, 1)) : 0;
-    const pos = at(station, p);
-    // Store each support foot at a point on the path while the other swings past.
-    function foot(side: number, out: T.Vector3) {
-      if (!length) return;
-      const k = Math.floor(gait),
-        f = gait - k;
-      const swing = (k % 2 === 0) === side > 0;
-      const place = (step: number, target: T.Vector3) => {
-        const d = length * (back ? 1 - step / steps : step / steps);
-        const angle =
-          step === 0 || step === steps ? yaw : heading(d) + (back ? turn : 0);
-        at(d, target);
-        target.x += 0.105 * side * Math.cos(angle);
-        target.z -= 0.105 * side * Math.sin(angle);
-      };
-      place(
-        k === steps || (!swing && k === steps - 1)
-          ? steps
-          : (!swing && k === 0) || (swing && k === 1)
-            ? 0
-            : Math.max(0, k - (swing ? 0.5 : -0.5)),
-        a,
-      );
-      if (swing && k < steps) {
-        place(k >= steps - 2 ? steps : k + 1.5, b);
-        a.lerp(b, e(f, 0, 1));
-        a.y = 0.074 * Math.sin(Math.PI * f) ** 2;
-      }
-      if (!stride)
-        a.y +=
-          0.037 *
-          Math.sin(Math.PI * (settle || pivot) * 2) ** 2 *
-          ((settle || pivot) < 0.5 ? (side > 0 ? 1 : 0) : side < 0 ? 1 : 0);
-      out.copy(a).sub(pos).applyAxisAngle(up, -yaw);
-      out.y += 0.105;
+  function journey(t:number,depart:number,arrive:number,leave:number,home:number){
+    const back=t>=leave;
+    const u=back ? 1-T.MathUtils.clamp((t-leave)/(home-leave),0,1) : T.MathUtils.clamp((t-depart)/(arrive-depart),0,1);
+    const gait=u*steps,k=Math.min(steps-1,Math.floor(gait)),f=gait-k;
+    const swing=k%2===0?side:-side;
+    // Continuous pelvis trajectory through the midpoints of each stance.
+    const a=mid(k),b=mid(k+1),m=k?(b-mid(k-1))*.5:0,n=k+1===steps?0:(mid(k+2)-a)*.5;
+    const station=T.MathUtils.lerp(a,b,e(f,0,1))+f*(1-f)*((1-f)*m-f*n);
+    const pos=at(station,p);
+    const stride=length ? e(gait,0,.74)*(1-e(gait,steps-.74,steps)):0;
+    const yaw=-side*.34*stride*(1-e(gait,1.3,3.6));
+    const lift=Math.sin(Math.PI*e(f,.03,.97));
+    function foot(s:number,out:T.Vector3){
+      if(s===swing){
+        out.copy(contacts[k]).lerp(contacts[k+2],e(f,.055,.945));
+        out.y+=.044*lift;
+      }else out.copy(contacts[k+1]);
+      out.x+=s*.105;
+      out.sub(pos).applyAxisAngle(up,-yaw);
+      out.y+=.105;
     }
-    return { pos, yaw, gait, stride, foot, back };
+    return {pos,yaw,gait,stride,foot,back,swing,lift,roll:.11*lift*Math.sin(f*2*Math.PI)};
   }
   return Object.assign(sample, { journey });
 }

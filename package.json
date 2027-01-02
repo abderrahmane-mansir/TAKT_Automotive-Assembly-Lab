@@ -5,13 +5,14 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
-    "build": "tsc --noEmit && vite build --base=./",
+    "build": "tsc --noEmit && vite build --base=./ && node scripts/include-film.mjs",
     "preview": "vite preview",
     "test": "node --test tests/*.test.mjs",
     "record": "node tests/record.mjs",
     "qa:body": "node tests/structure.mjs",
     "qa": "node tests/continuity.mjs",
     "test:browser": "node tests/release.mjs && node tests/v1.mjs && node tests/v2.mjs",
+    "test:clearance": "node tests/clearance.mjs",
     "test:ml": "node tests/parity.mjs"
   },
   "dependencies": {

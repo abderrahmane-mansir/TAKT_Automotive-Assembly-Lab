@@ -1,3 +1,4 @@
+import { crewHead } from "./head";
 import type { Journey } from "./walkway";
 import { pbr } from "./surfaces";
 import { pattern } from "./assets";
@@ -102,8 +103,7 @@ function limb(p: Part, leg: boolean) {
 export function worker(parent: Part, index: number) {
   const root = group(parent),
     body = group(root),
-    coat = group(body),
-    head = group(body, 0, 0.635, -0.018);
+    coat = group(body);
   const skin = [0xb66f48, 0xe5a178, 0x80462e][index],
     helmet = [gold, 0xf7f8fe, 0xff6a15][index];
   root.name = ["Wheel assist", "Closures", "Metrology"][index];
@@ -114,30 +114,19 @@ export function worker(parent: Part, index: number) {
   cyl(coat, alu, 0, 0.225, 0, 0.188, 0.033, "y", 16, 0.195).scale.z = 0.68;
   box(coat, ink, 0, 0.346, -0.132, 0.009, 0.32, 0.014);
   for (const s of sides) {
-    box(coat, pants, s * 0.098, 0.362, -0.123, 0.123, 0.115, 0.023, 0.009);
-    box(coat, navy, s * 0.098, 0.405, -0.138, 0.125, 0.027, 0.014);
-    for (const k of sides)
-      box(
-        coat,
-        alu,
-        s * 0.121,
-        0.452,
-        k * 0.102,
-        0.038,
-        0.061,
-        0.009,
-      ).rotation.x = -k * 0.36;
+    box(coat, pants, s * 0.098, 0.362, -0.134, 0.123, 0.115, 0.023, 0.009);
+    box(coat, navy, s * 0.098, 0.405, -0.148, 0.125, 0.027, 0.014);
+
   }
-  box(coat, alu, 0.1, 0.365, -0.14, 0.069, 0.077, 0.008);
-  box(coat, 0x0786af, 0.1, 0.386, -0.146, 0.063, 0.021, 0.005);
-  cyl(coat, skin, 0, 0.534, 0, 0.069, 0.134);
+  cyl(coat, skin, 0, 0.566, -0.004, 0.064, 0.132,'y',28,.054).scale.z=1.06;
+  oval(coat,skin,0,.609,-.008,.054,.053,.057);
   oval(coat, navy, 0, 0.478, 0, 0.212, 0.063, 0.123);
-  cyl(coat, pants, 0, 0.532, 0, 0.098, 0.052);
+  cyl(coat, pants, 0, 0.528, 0, 0.097, 0.046, "y",28,.079);
   box(coat, navy, 0, 0.37, 0.122, 0.276, 0.147, 0.031, 0.014);
   box(coat, alu, 0, 0.407, 0.14, 0.203, 0.018, 0.009);
   for (const s of sides) {
     oval(coat, navy, s * 0.184, 0.424, 0, 0.08, 0.084, 0.117);
-    box(coat, alu, s * 0.118, 0.319, -0.12, 0.117, 0.014, 0.009);
+    box(coat, alu, s * 0.105, 0.319, -0.146, 0.117, 0.014, 0.009);
   }
   for (const s of sides) {
     box(coat, alu, 0.126 * s, 0.235, -0.102, 0.102, 0.025, 0.021);
@@ -146,35 +135,7 @@ export function worker(parent: Part, index: number) {
   box(coat, 0xe8eef1, 0.104, 0.359, -0.153, 0.069, 0.08, 0.007);
   box(coat, navy, 0.104, 0.38, -0.16, 0.056, 0.014, 0.006);
   bake(coat);
-  const face = new T.MeshStandardMaterial({
-    color: skin,
-    roughness: 0.74,
-    side: T.DoubleSide,
-  });
-  mesh(head, pattern("Head"), face);
-  mesh(head, pattern("Hardhat"), pbr("SafetyHelmet", helmet));
-  for (const s of sides) {
-    box(
-      head,
-      ink,
-      s * 0.044,
-      0.041,
-      -0.114,
-      0.089,
-      0.033,
-      0.023,
-      0.01,
-    ).rotation.y = -s * 0.27;
-    box(head, steel, s * 0.043, 0.053, -0.126, 0.057, 0.002, 0.004).rotation.y =
-      -s * 0.27;
-    box(head, ink, s * 0.082, 0.04, -0.045, 0.008, 0.01, 0.127).rotation.y =
-      -s * 0.12;
-    box(head, helmet, s * 0.034, 0.201, -0.008, 0.009, 0.009, 0.096, 0.003);
-    oval(head, ink, s * 0.085, 0.004, 0.002, 0.023, 0.049, 0.03);
-    oval(head, helmet, s * 0.101, 0.004, 0, 0.013, 0.042, 0.024);
-  }
-  box(head, ink, 0, 0.045, -0.124, 0.054, 0.01, 0.012);
-  bake(head);
+  const head = crewHead(body,skin,helmet);
   const limbs = sides.map((s) => {
     const arm = limb(root, false),
       leg = limb(root, true),
@@ -231,50 +192,52 @@ export function worker(parent: Part, index: number) {
     ) {
       root.userData.task = task;
       const { gait, stride, yaw } = motion ?? { gait: 0, stride: 0, yaw: 0 },
-        sway = Math.sin(gait * Math.PI) * stride,
+        trip = motion && 'foot' in motion ? motion : null,
+        sway = trip ? trip.swing*trip.lift*stride : Math.sin(gait * Math.PI) * stride,
         breath = Math.sin(t * 1.67 + index * 2);
       root.position.set(x, 0.31, z);
       root.rotation.y = yaw;
       body.position.set(
-        -0.022 * sway + 0.008 * breath,
-        0.931 +
-          0.004 * breath -
-          0.039 * lean -
-          stride * (0.018 + 0.012 * Math.cos(2 * Math.PI * gait)),
-        0.028 * lean,
+        -.025*sway+.004*breath,
+        .943 + .002*breath-.045*lean-stride*(.018+.008*Math.cos(2*Math.PI*gait)),
+        .017*lean,
       );
-      body.rotation.x = -0.57 * lean;
-      body.rotation.y = -0.108 * sway + 0.022 * breath;
+      body.rotation.x = -.42*lean-.038*stride;
+      body.rotation.y = -.075*Math.cos(gait*Math.PI)*stride*(trip?.swing??1)*(Math.floor(gait)%2===0?1:-1) + .012 * breath;
       body.rotation.z = 0.022 * sway;
-      head.rotation.x = -0.12 - 0.18 * reach + 0.045 * breath;
+      head.rotation.x = -.058-.12*reach+.012*breath+.018*stride;
       head.rotation.y =
-        0.08 * Math.sin(0.86 * t + index) * (1 - reach) +
+        0.08 * Math.sin(0.86 * t + index) * (1 - reach) + yaw*.52 - body.rotation.y*.75 +
         reach *
           T.MathUtils.clamp(
             Math.atan2(x - right.x, Math.max(0.1, z - right.z)) - yaw,
             -0.65,
             0.65,
           );
-      body.updateMatrix();
-      root.updateWorldMatrix(true, false);
-      for (const { s, arm, leg, hand, shoe, hip, shoulder, target } of limbs) {
-        shoe.position.set(0.105 * s, 0.105, 0);
-        if (motion && "foot" in motion) motion.foot(s, shoe.position);
-        else if (stride) {
-          shoe.position.z = 0.16 * s * stride * Math.cos(Math.PI * gait);
-          shoe.position.y +=
-            0.063 * stride * Math.max(0, s * Math.sin(Math.PI * gait));
+      for (const {s,shoe} of limbs){
+        shoe.position.set(.105*s,.105,0);
+        if(trip)trip.foot(s,shoe.position);
+        else if(stride){
+          shoe.position.z=.16*s*stride*Math.cos(Math.PI*gait);
+          shoe.position.y+=.045*stride*Math.max(0,s*Math.sin(Math.PI*gait));
         }
-        shoe.rotation.x =
-          (shoe.position.y - 0.105) * 1.9 * Math.sin(gait * Math.PI * 2);
+        shoe.rotation.x=trip?.swing===s?trip.roll:0;
+        shoe.rotation.y=-yaw-s*.055;
+        // Lower the pelvis at full extension instead of dragging the planted foot.
+        const dx=shoe.position.x-.095*s-body.position.x,dz=shoe.position.z-body.position.z;
+        body.position.y=Math.min(body.position.y,shoe.position.y+Math.sqrt(Math.max(0,.852**2-dx*dx-dz*dz)));
+      }
+      body.updateMatrix();
+      root.updateWorldMatrix(true,false);
+      for (const { s, arm, leg, hand, shoe, hip, shoulder, target } of limbs) {
         hip.set(0.095 * s, 0, 0).applyMatrix4(body.matrix);
         shoulder.set(0.218 * s, 0.447, 0).applyMatrix4(body.matrix);
         leg(hip, shoe.position, s);
         hand.position.set(
           0.247 * s,
-          0.766 + 0.026 * stride + 0.009 * breath,
+          body.position.y-.162+.01*stride,
           -0.095 -
-            0.148 * s * Math.cos(gait * Math.PI) * stride +
+            0.57 * shoe.position.z * stride +
             0.011 * breath,
         );
         const handle = s > 0 ? right : left;
@@ -284,6 +247,7 @@ export function worker(parent: Part, index: number) {
           root.worldToLocal(target);
           hand.position.lerp(target, reach);
         }
+        hand.rotation.x=handle && index!==2 ? reach*.82 : 0;
         arm(shoulder, hand.position, s);
       }
     },

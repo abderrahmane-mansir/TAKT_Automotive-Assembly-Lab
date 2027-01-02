@@ -50,24 +50,35 @@ export function shop(scene: Part, debug: boolean) {
   }
   frame(body, metal, part);
   const pan = part("FloorPan");
-  box(pan, metal, -0.26, 0.206, 0, 3.47, 0.062, 1.48, 0.025);
-  for (let j = -7; j <= 4; j++)
+  // Leave the engine bay and axle wells open below the body.
+  box(pan, metal, -0.069, 0.227, 0, 1.946, 0.041, 1.48, 0.019);
+  for (let j = -4; j <= 3; j++)
     box(pan, metal, j * 0.23, 0.249, 0, 0.07, 0.039, 1.32, 0.015);
   for (const s of sides) {
-    box(pan, metal, -0.22, 0.269, s * 0.698, 3.37, 0.105, 0.063, 0.015);
+    box(pan, metal, -0.02, 0.269, s * 0.698, 1.85, 0.105, 0.063, 0.015);
     for (const k of sides) {
       const front = k > 0;
-      box(
-        part((front ? "Front" : "Rear") + "LongitudinalMembers"),
-        metal,
-        k * 1.32,
-        0.306,
-        s * 0.558,
-        1.629,
-        0.114,
-        0.132,
-        0.021,
-      );
+      const rail = part((front ? "Front" : "Rear") + "LongitudinalMembers");
+      for (const [a, b] of [
+        [0.5, 1.078],
+        [1.58, 2.043],
+      ]) {
+        box(
+          rail,
+          metal,
+          (k * (a + b)) / 2,
+          0.306,
+          s * 0.558,
+          b - a,
+          0.114,
+          0.132,
+          0.021,
+        );
+      }
+      // Upper arches leave the vertical sweep of the struts unobstructed.
+      for (const u of [1.034, 1.626])
+        box(rail, metal, k * u, 0.526, s * 0.558, 0.085, 0.432, 0.126, 0.018);
+      box(rail, metal, k * 1.33, 0.719, s * 0.558, 0.65, 0.083, 0.126, 0.021);
       box(
         part((front ? "Front" : "Rear") + "CrossMember"),
         metal,
@@ -76,7 +87,7 @@ export function shop(scene: Part, debug: boolean) {
         0,
         0.138,
         0.152,
-        1.45,
+        1.315,
         0.02,
       );
     }

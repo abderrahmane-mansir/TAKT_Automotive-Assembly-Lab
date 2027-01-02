@@ -1,3 +1,4 @@
+import { marriage, bodyLift } from "./marriage";
 import { pbr } from "./surfaces";
 import { serviceBay } from "./services";
 import { finishes } from "./parts";
@@ -25,6 +26,7 @@ import { worker } from "./worker";
 import { terminal } from "./bodyTools";
 import { ease as e } from "./simulation";
 import { coating } from "./finish";
+import { fitment } from "./fitment";
 import type { Car } from "./vehicle";
 import type { shop } from "./shop";
 
@@ -60,22 +62,28 @@ export function operation(t: number) {
                     : t < 146
                       ? "Door removal"
                       : t < 152
-                        ? "Trim and glazing"
-                        : t < 156
-                          ? "Powertrain marriage"
-                          : t < 164
-                            ? "Wheel installation"
-                            : t < 168
-                              ? "Closure fit"
-                              : t < 175
-                                ? "Lighting and diagnostics"
-                                : t < 178
-                                  ? "Brake and alignment"
-                                  : t < 181
-                                    ? "Hinge inspection"
-                                    : t < 185
-                                      ? "Water test"
-                                      : "Dispatch";
+                        ? "Interior trim"
+                        : t < 153.5
+                          ? "Lighting and fascia"
+                          : t < 157.75
+                            ? "Powertrain marriage"
+                            : t < 159
+                              ? "Gear selector and wheels"
+                              : t < 160.6
+                                ? "Glazing and wheels"
+                                : t < 164
+                                  ? "Wheel installation"
+                                  : t < 168
+                                    ? "Closure fit"
+                                    : t < 175
+                                      ? "Lighting and diagnostics"
+                                      : t < 178
+                                        ? "Brake and alignment"
+                                        : t < 181
+                                          ? "Hinge inspection"
+                                          : t < 185
+                                            ? "Water test"
+                                            : "Dispatch";
 }
 const span = (t: number, a: number, b: number, c: number, d: number) =>
   e(t, a, b) - e(t, c, d);
@@ -158,17 +166,38 @@ export function production(
   }
   const paint = coating(hall, body, metal);
   serviceBay(hall, 34, -8.88);
-  box(fixed, finishes.concrete, 34, -0.09, 0, 36, 0.17, 18);
+  // Open well beneath the assembly station for the complete powertrain.
+  for (const s of sides) {
+    box(fixed, finishes.concrete, 34 + s * 10.2, -0.09, 0, 15.6, 0.17, 18);
+    box(fixed, finishes.concrete, 34, -0.09, s * 5, 4.8, 0.17, 8);
+    box(fixed, dark, 34, -0.85, s * 1.04, 4.8, 1.7, 0.08);
+    box(fixed, dark, 34 + s * 2.44, -0.85, 0, 0.08, 1.7, 2);
+    for (const [a, b] of [
+      [36.4, 39.39],
+      [39.96, 42.04],
+      [42.61, 51.88],
+    ]) {
+      box(fixed, dark, (a + b) / 2, 0.55, s * 0.804, b - a, 0.157, 0.302);
+      box(fixed, steel, (a + b) / 2, 0.317, s * 0.804, b - a, 0.31, 0.13);
+    }
+  }
+  box(fixed, ink, 34, -1.73, 0, 4.8, 0.06, 2);
   box(fixed, dark, 34, 2.75, -8.95, 36, 5.5, 0.18);
   for (let x = 16; x <= 52; x += 4) {
     box(fixed, steel, x, 2.8, -8.75, 0.21, 5.6, 0.21);
     box(fixed, strip, x + 1.8, 4.3, -8.78, 3.1, 0.14, 0.09);
-    box(fixed, ink, x, 0.001, 0, 0.016, 0.005, 17.8);
+    if (x !== 34) box(fixed, ink, x, 0.001, 0, 0.016, 0.005, 17.8);
   }
   for (const s of sides) {
     box(fixed, gold, 34, 0.006, s * 5.2, 36, 0.01, 0.07);
-    box(fixed, steel, 37.5, 0.28, s * 0.51, 28.7, 0.34, 0.18);
-    box(fixed, ink, 37.5, 0.453, s * 0.51, 28.7, 0.025, 0.19);
+    for (const [cx, len] of [
+      [27.375, 8.45],
+      [44.125, 15.45],
+    ]) {
+      box(fixed, steel, cx, 0.28, s * 0.51, len, 0.34, 0.18);
+      box(fixed, ink, cx, 0.453, s * 0.51, len, 0.025, 0.19);
+    }
+
     box(fixed, dark, 20, 1.16, s * 1.75, 5.95, 2.32, 0.13);
     box(fixed, gold, 20, 2.35, s * 1.75, 6.1, 0.09, 0.19);
 
@@ -191,11 +220,14 @@ export function production(
     95,
   );
   const m = new T.Matrix4();
-  for (let i = 0; i < 95; i++)
+  rollers.count = 0;
+  for (let i = 0; i < 95; i++) {
+    if (Math.abs(23.36 + 0.296 * i - 34) < 2.48) continue;
     rollers.setMatrixAt(
-      i,
+      rollers.count++,
       m.makeRotationX(Math.PI / 2).setPosition(23.36 + 0.296 * i, 0.37, 0),
     );
+  }
   hall.add(rollers);
   for (const [x, name] of [
     [20, "E-COAT"],
@@ -286,7 +318,7 @@ export function production(
     scan = group(hall);
   for (const s of sides) {
     for (let j = -3; j <= 3; j++)
-      box(oven, 0xff6321, 24 + j * 0.21, 2.9, s * 1.63, 0.08, 3.2, 0.08);
+      box(oven, 0xff6321, 22.8 + j * 0.21, 2.9, s * 1.63, 0.08, 3.2, 0.08);
     box(scan, strip, 0, 1.7, s * 1.38, 0.06, 2.8, 0.07);
   }
   box(scan, strip, 0, 3.12, 0, 0.07, 0.07, 2.82);
@@ -387,28 +419,128 @@ export function production(
     }
     box(carrier, dark, center, -0.41, side * 1.04, 0.71, 0.12, 0.16);
     bake(carrier);
-    const kit = group(stock),
-      door = ref.doors[i];
-    for (const n of [
-      door.equipment,
-      door.regulator,
-      door.electric,
-      door.handle,
-      door.latch,
-      door.pane,
-    ])
-      kit.add(n.clone());
-    // Explorer windows deform their own vertex buffers.
-    kit.children[5].traverse((n) => {
+    const door = ref.doors[i],
+      mount = inner.parent!;
+    const card = door.equipment.clone();
+    card.getObjectByName("Outer trim")!.removeFromParent();
+    card.add(door.regulator.clone(), door.electric.clone());
+    const outer = group(stock),
+      pane = door.pane.clone();
+    pane.name = "Door glass " + id;
+    // The interactive car deforms its window buffers independently.
+    pane.traverse((n) => {
       if (n instanceof T.Mesh) n.geometry = n.geometry.clone();
     });
-    const mount = inner.parent!,
-      hanger = group(hall, 34 + dx + center, 0, side * 1.46);
-    box(hanger, gold, 0, 0, 0, 0.45, 0.08, 0.11);
-    const cable = cyl(hall, steel, 34 + dx + center, 0, side * 1.46, 0.016, 1);
+    outer.add(pane, door.exterior.clone(), door.handle.clone());
+    // The latch stays on the trailing edge of the door throughout transfer.
+    inner.add(door.latch.clone());
+    const loader = group(hall),
+      press = group(hall);
+    loader.name = "Window loader " + id;
+    press.name = "Door card press " + id;
+    const gripX = front ? 0.127 : center;
+    // Locate both pads on the curved pane and keep their motion rigid.
+    for (const u of [1 / 3, 2 / 3]) {
+      const [x, y, z] = door.glassPoint(u, 0.5);
+      const pad = group(loader, x, y, z);
+      pad.rotation.x = -side * 0.38;
+      cyl(pad, ink, 0, 0, side * 0.011, 0.043, 0.022, "z");
+      cyl(
+        loader,
+        steel,
+        x,
+        y,
+        (side * (Math.abs(z) + 1.058)) / 2,
+        0.016,
+        1.058 - Math.abs(z),
+        "z",
+      );
+    }
+    box(
+      loader,
+      gold,
+      gripX,
+      front ? 1.185 : 1.221,
+      side * 1.058,
+      0.428,
+      0.105,
+      0.065,
+      0.008,
+    );
+    box(loader, dark, gripX, 1.53, side * 1.058, 0.07, 0.7, 0.07);
+    // A lower jaw on the same fixture carries the exterior handle.
+    const handleX = front ? -0.062 : -0.761;
+    const handleY = front ? 0.892 : 0.917;
+    box(
+      loader,
+      steel,
+      handleX,
+      handleY + 0.15,
+      side * 1.058,
+      0.032,
+      0.3,
+      0.038,
+    );
+    box(
+      loader,
+      ink,
+      handleX,
+      handleY,
+      side * 0.994,
+      0.086,
+      0.036,
+      0.151,
+      0.005,
+    );
+    // Seat the card from the cabin side and lift the press out of the lane.
+    box(press, gold, center, 0.59, side * 0.529, 0.42, 0.08, 0.072);
+    for (const k of sides)
+      cyl(press, ink, center + k * 0.12, 0.59, side * 0.58, 0.041, 0.116, "z");
+    bake(press);
+    bake(loader);
+    box(
+      fixed,
+      dark,
+      34 + dx + (center + gripX) / 2,
+      5.15,
+      side * 1.4,
+      0.13 + Math.abs(center - gripX),
+      0.12,
+      2.44,
+    );
+    function slide(x: number, y: number) {
+      const stem = box(hall, steel, 34 + dx + x, 0, 0, 0.054, 1, 0.054);
+      return (tool: Part, z: number) => {
+        const base = tool.position.y + y;
+        stem.position.set(
+          34 + dx + x,
+          (base + 5.12) / 2,
+          tool.position.z + side * z,
+        );
+        stem.scale.y = 5.12 - base;
+      };
+    }
+    const glassSlide = slide(gripX, 1.86),
+      cardSlide = slide(center, 0.6);
+    function fit(
+      part: Part,
+      tool: Part,
+      t: number,
+      end: number,
+      z: number,
+      y: number,
+    ) {
+      tool.position.set(34 + dx, 0.63 + y, dz + side * z);
+      const parent = t >= end ? mount : stock;
+      if (part.parent !== parent) parent.add(part);
+      if (t >= end) part.position.set(0, 0, 0);
+      else part.position.copy(tool.position);
+    }
     return {
       node,
       carrier,
+      pane,
+      loader,
       update(t: number) {
         const off = t > 144 && t < 167,
           park = span(t, 144.6, 146, 164, 166.4);
@@ -439,15 +571,24 @@ export function production(
           connected: t >= 167.5,
           inspected: t >= 179.38 + 0.38 * i,
         });
-        const parent = t >= 149 ? mount : stock;
-        if (kit.parent !== parent) parent.add(kit);
-        if (t >= 149) kit.position.set(0, 0, 0);
-        else kit.position.set(34 + dx, 0.63 + 2.64 * (1 - e(t, 147, 149)), dz);
-        kit.children[5].position.y = -0.25 * span(t, 149, 150, 150.3, 151.4);
-        const height = 2.04 + 2.64 * (1 - span(t, 147, 149, 149.1, 150.6));
-        hanger.position.y = height;
-        cable.position.y = (height + 5.32) / 2;
-        cable.scale.y = 5.32 - height;
+        fit(
+          card,
+          press,
+          t,
+          147.8,
+          -0.47 * (1 - span(t, 147, 147.8, 147.92, 148.56)),
+          1.65 * (1 - span(t, 146, 147, 148.56, 149.42)),
+        );
+        cardSlide(press, 0.529);
+        fit(
+          outer,
+          loader,
+          t,
+          149,
+          0.72 * (1 - span(t, 147.92, 149, 149.18, 150.35)),
+          0,
+        );
+        glassSlide(loader, 1.058);
       },
     };
   });
@@ -461,18 +602,20 @@ export function production(
       x = front ? 0.068 : -0.662;
     const start = front ? 149 : 146.45;
     const tool = group(hall, 34 + x, 0, 0);
+    tool.name = "Seat loader " + node.name;
     box(fixed, dark, 34 + x, 0.44, s * 2.12, 0.6, 0.86, 0.51);
     for (const k of sides) {
       box(fixed, steel, 34 + x + k * 0.17, 0.89, s * 2.12, 0.046, 0.095, 0.5);
-      box(tool, gold, k * 0.148, 0.98, s * 0.33, 0.048, 0.044, 0.64);
+      box(tool, gold, k * 0.148, 0.978, s * 0.415, 0.048, 0.029, 0.43);
+      box(tool, steel, k * 0.144, 1.157, s * 0.466, 0.03, 0.034, 0.317);
       box(tool, steel, k * 0.148, 1.1, s * 0.62, 0.045, 0.24, 0.045);
     }
     box(tool, dark, 0, 1.24, s * 0.62, 0.41, 0.091, 0.11);
     const shaft = box(hall, steel, 34 + x, 1.24, 0, 0.066, 0.065, 1);
     const driver = group(hall);
     for (const k of sides) {
-      cyl(driver, dark, k * 0.197, 1.09, s * 0.17, 0.023, 0.144);
-      cyl(driver, steel, k * 0.197, 1.005, s * 0.17, 0.01, 0.045);
+      cyl(driver, dark, k * 0.144, 1.075, s * 0.313, 0.023, 0.144);
+      cyl(driver, steel, k * 0.144, 1.01, s * 0.313, 0.01, 0.035);
     }
     bake(driver);
     box(fixed, gold, 34 + x, 1.14, s * 2.53, 0.14, 0.48, 0.15);
@@ -505,11 +648,11 @@ export function production(
               : u < 2.22
                 ? "FASTENING"
                 : "VERIFIED";
-        driver.position.y = 0.068 * (1 - span(u, 1.95, 2.03, 2.13, 2.22));
+        driver.position.y = 0.025 * (1 - span(u, 1.95, 2.03, 2.13, 2.22));
         const withdraw = e(u, 2.22, 2.83);
         tool.position.set(
           34 + x + shift,
-          lift - 0.009 * span(u, 2.15, 2.27, 2.76, 2.89),
+          lift,
           s * (0.378 + travel + 1.742 * withdraw),
         );
         tool.rotation.y = yaw;
@@ -524,16 +667,6 @@ export function production(
     };
   });
 
-  const fascia: T.Object3D[] = [];
-  for (const name of ["BF", "BR"]) {
-    const n = trim.getObjectByName(name)!;
-    n.removeFromParent();
-    fascia.push(n);
-  }
-  // Underfloor and sill liners travel on the pan. Feed the instrument panel before glazing.
-  const dash = trim.getObjectByName("IP")!;
-  // Slide the instrument panel through the open windscreen before glazing.
-  deliver(dash, body, 148, 149.36, -0.08, 1.46, 0);
   // Lower beside the vacant front door, cross the sill, then engage the tunnel.
   const consolePod = trim.getObjectByName("CON")!;
   const sling = group(hall);
@@ -570,28 +703,17 @@ export function production(
     boom.scale.z = 1.46 + sling.position.z;
     wire.scale.y = 5.25 - hook;
   });
-  parts.get("RoofPanel")!.add(trim.getObjectByName("Headliner")!);
+  const fit = fitment(
+    hall,
+    stock,
+    body,
+    trim,
+    parts.get("TailgateShell")!.children[0],
+    ref,
+  );
   parts.get("FloorPan")!.add(trim);
-  deliver(ref.mechanical.clone(), body, 152, 155, 0, -1.48, 0);
-  const rotors = ref.wheels.map((w) => {
-    const axle = w.suspension.clone();
-    deliver(axle, body, 152, 155, 0, -1.48, 0);
-    return axle.getObjectByName("Hub rotor")!;
-  });
-  const front = ref.glass.frontGlass.clone(),
-    rear = ref.glass.rearGlass.clone();
-  deliver(front, body, 154, 157, 0, 2.91, 0);
-  deliver(rear, parts.get("TailgateShell")!.children[0], 154, 157, 0, 2.91, 0);
-  const bumpers = new T.MeshPhysicalMaterial({
-    metalness: 0.52,
-    roughness: 0.22,
-  });
-  fascia.forEach((n, i) => {
-    n.traverse((o) => {
-      if (o instanceof T.Mesh && o.material === ref.paint) o.material = bumpers;
-    });
-    deliver(n, body, 154, 157, 0, 2.91, 0);
-  });
+  const powertrain = marriage(hall, stock, body, skid, ref);
+  const { rotors } = powertrain;
   const tires = ref.wheels.map((w, i) => {
     const tire = w.tire.clone(),
       s = w.s,
@@ -605,27 +727,13 @@ export function production(
     bake(base);
     return { base, s, tire };
   });
-  const lift = group(hall, 34);
-  box(lift, ink, 0, 0.637, 0, 3.95, 0.086, 1.41);
-  box(lift, gold, 0, 0.543, 0, 3.7, 0.11, 1.32);
-
   for (const s of sides) {
-    box(rack, steel, 34 + s * 2.45, 2.68, -1.82, 0.105, 5.36, 0.13);
+    box(rack, steel, 34 + s * 2.31, 2.68, -1.82, 0.105, 5.36, 0.13);
     box(rack, steel, 34, 5.28, s * 1.76, 5.2, 0.16, 0.18);
     box(rack, gold, 34 + s * 1.37, 4.89, 0, 0.14, 0.18, 3.7);
   }
   bake(rack);
-  const rods: { bar: T.Mesh; h: number }[] = [];
-  const gantry = group(hall, 34);
-  for (const x of [-2.07, -1.56, 0.56, 2.07]) {
-    const h = Math.abs(x) > 2 ? 1.53 : 1.98;
-    rods.push({ bar: box(hall, steel, 34 + x, 0, 0, 0.059, 1, 0.061), h });
-    box(gantry, gold, x, h, 0, 0.11, 0.08, 0.85);
-    for (const s of sides)
-      cyl(gantry, ink, x, h - 0.087, s * 0.35, 0.061, 0.116);
-  }
   box(fixed, gold, 34, 5.08, 0, 4.55, 0.14, 0.15);
-  bake(gantry);
   box(fixed, steel, 34, 5.32, 0, 5.22, 0.11, 5.02);
   for (const s of sides) {
     box(fixed, steel, 34, 5.29, s * 2.32, 5.2, 0.14, 0.12);
@@ -633,7 +741,7 @@ export function production(
       box(fixed, dark, x, 0.018, s * 3.35, 0.76, 0.035, 0.58);
   }
   const lights = group(hall),
-    gauge = group(hall),
+    gauges = sides.map(() => group(hall)),
     drums: T.Group[] = [];
   terminal(hall, 42.66, 2.48, "DIAG");
   for (const s of sides) {
@@ -643,16 +751,44 @@ export function production(
       for (const d of sides) {
         const drum = group(hall, 41 + 1.325 * s + d * 0.15, 0.505, 0.804 * k);
         cyl(drum, dark, 0, 0, 0, 0.122, 0.53, "z");
-        box(drum, steel, 0, 0, 0, 0.038, 0.25, 0.54);
+        box(drum, steel, 0, 0, 0, 0.038, 0.24, 0.54);
         bake(drum);
         drums.push(drum);
       }
-      box(gauge, gold, 41 + 1.325 * s, 0.97, 1.25 * k, 0.35, 0.45, 0.21);
-      box(gauge, green, 41 + 1.325 * s, 0.97, 1.139 * k, 0.24, 0.03, 0.02);
+      box(
+        gauges[k < 0 ? 0 : 1],
+        gold,
+        41 + 1.325 * s,
+        0.97,
+        1.25 * k,
+        0.35,
+        0.45,
+        0.21,
+      );
+      box(
+        gauges[k < 0 ? 0 : 1],
+        green,
+        41 + 1.325 * s,
+        0.97,
+        1.139 * k,
+        0.24,
+        0.03,
+        0.02,
+      );
+      box(
+        gauges[k < 0 ? 0 : 1],
+        dark,
+        41 + 1.325 * s,
+        0.38,
+        1.25 * k,
+        0.24,
+        0.76,
+        0.16,
+      );
     }
   }
   bake(lights);
-  bake(gauge);
+  gauges.forEach(bake);
   bake(fixed);
   const status = box(hall, green, 42.66, 1.49, 2.69, 0.43, 0.04, 0.03);
   const lightsOn = mesh(
@@ -672,6 +808,7 @@ export function production(
   twin.position.z = -0.6;
   hall.add(twin);
   const hd = parts.get("HoodShell")!;
+
   const drain = new T.InstancedMesh(
       new T.CylinderGeometry(0.006, 0.011, 0.21, 5),
       spray,
@@ -697,7 +834,7 @@ export function production(
     const x = before ? body.position.x : pathX(t);
     const rise =
       2.04 * (span(t, 96, 98, 102, 105) + span(t, 106, 109, 111, 113));
-    if (!before) body.position.set(x, 0.63 + rise, 0);
+    if (!before) body.position.set(x, 0.63 + rise + bodyLift(t), 0);
     skid.position.set(x, rise, 0);
     hook.position.set(
       x,
@@ -740,7 +877,7 @@ export function production(
     scan.position.x = 24.6 + 4.8 * e(t, 139, 141);
     scan.position.y = 2.31 * (1 - span(t, 138, 139, 141, 142));
     paint.update(t, color);
-    bumpers.color.set(color);
+    fit.update(t, color);
 
     for (const d of stations) d.update(t);
     if (
@@ -753,18 +890,14 @@ export function production(
     )
       throw Error("Cabin access blocked");
     for (const seat of seats) seat.update(t);
+    trim.visible = t >= 146.46;
     if (!before) {
       hd.rotation.z = 0.77 * span(t, 178, 179, 180, 181);
       body.userData.stage = operation(t);
     }
     modules.forEach((move) => move(t));
-    gantry.position.y = 2.91 * (1 - span(t, 154, 157, 158, 159));
-    for (const { bar, h } of rods) {
-      bar.position.y = (5.08 + h + gantry.position.y) / 2;
-      bar.scale.y = 5.08 - h - gantry.position.y;
-    }
 
-    lift.position.y = -1.48 * (1 - span(t, 152, 155, 156, 157));
+    powertrain.update(t);
     const motion = walk.journey(t, 143.5, 146.35, 151.95, 155.15),
       reach = span(t, 146.3, 146.94, 151.42, 151.95);
     person.pose(
@@ -796,12 +929,18 @@ export function production(
     status.visible = t >= 172 && t <= 185 && Math.sin(10 * t) > 0.1;
     lights.position.y = 2.45 * (1 - span(t, 172, 173, 174.5, 175));
     lightsOn.visible = twin.visible = t >= 173 && t < 174.5;
-    gauge.position.y = -1.36 * (1 - span(t, 175, 176, 177, 178));
+    gauges.forEach((g, idx) => {
+      g.position.z =
+        (idx === 0 ? -1 : 1) * 0.68 * (1 - span(t, 175, 176, 177, 178));
+    });
   }
   return {
     update,
     hall,
     nearWall,
+    fit,
+    powertrain,
+    skid,
     consolePod,
     sling,
     paint,

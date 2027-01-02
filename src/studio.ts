@@ -3,7 +3,7 @@ import { RoomEnvironment } from "three/addons/environments/RoomEnvironment.js";
 import { quality, mesh, standard, place, box, light } from "./parts";
 export async function studio() {
   const renderer = new T.WebGLRenderer({
-    antialias: quality > 0,
+    antialias: quality === 2,
     powerPreference: "high-performance",
   });
   renderer.outputColorSpace = T.SRGBColorSpace;
@@ -44,7 +44,7 @@ export async function studio() {
   const sun = place(scene, new T.DirectionalLight(0xfff4e1, 2.15), 5, 14, 8);
   scene.add(sun.target);
   sun.castShadow = true;
-  sun.shadow.mapSize.setScalar(quality === 2 ? 2048 : 1024);
+  sun.shadow.mapSize.setScalar(quality === 2 ? 2048 : 768);
   Object.assign(sun.shadow.camera, {
     left: -15,
     right: 15,

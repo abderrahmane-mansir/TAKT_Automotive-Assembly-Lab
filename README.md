@@ -12,6 +12,15 @@ Use Node 22.18+ or 24+ and npm. Run `npm ci` then `npm run dev`. Open the URL Vi
 - **Showcase** plays one 45-second edit. Space toggles playback, E toggles Explorer, S toggles Showcase, F toggles fullscreen, and Escape exits a presentation. V follows the body, R resets the camera and H hides the interface.
 - For fixed-step recording, start the production preview on localhost port 4173, install Playwright Chromium with `npx playwright install chromium`, set FFMPEG to a VP9-capable executable if needed, then run `npm run record`. This renders 1,350 frames at 1920 x 1080 and 30 fps. The encoder refuses to overwrite TAKT-showcase.webm.
 
+## Hosting and continuous playback
+
+Run `npm run build` and serve the contents of `dist/` together over HTTP or HTTPS. All runtime assets are local. The site works at the root or under a subdirectory. Use `npm run preview` for local testing.
+
+- `?loop` repeats the 192-second line. The Continuous playback setting also repeats the live Showcase. Deliberately injected inspection holds still require rework.
+- `?showcase&loop&quality=high&presentation` runs the live Showcase continuously in Ultra at display resolution. Live frame rate depends on the GPU.
+- Run `npm run record` against the preview, then rebuild to include the completed `TAKT-showcase.webm`. Opening `video.html` buffers the entire film before playing it on repeat. The interactive line downloads no film data until the viewer opens the film. Keep all the generated .bin files under assets/.
+- The film player supports Space to pause and F for fullscreen. It requests a screen wake lock on compatible secure origins. The WebM can also play locally without a server.
+
 ## Visual inspection
 
 [Open the comparison sheet](docs/visual/comparison.jpg) for matched V1 and V2 views. The [press](docs/visual/after/press.jpg) is an additional clearance view. See the [asset credits and reproduction commands](ASSET_CREDITS.md).

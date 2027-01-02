@@ -1,4 +1,4 @@
-﻿* {
+* {
   box-sizing: border-box;
 }
 :root {
@@ -15,9 +15,7 @@ body {
   background: #08090b;
   color: var(--white);
   font:
-    14px "Segoe UI",
-    Arial,
-    sans-serif;
+    14px "Bahnschrift", "DIN Alternate", "Inter", "Segoe UI", system-ui, sans-serif;
 }
 canvas {
   display: block;
@@ -66,7 +64,7 @@ header {
   color: var(--gold);
 }
 b {
-  font: italic 1000 36px/1 Arial;
+  font: italic 900 36px/1 "Bahnschrift", "DIN Alternate", system-ui, sans-serif;
   letter-spacing: -2px;
   transform: scaleX(1.09);
   transform-origin: left;
@@ -114,7 +112,7 @@ select {
   background: none;
   border: none;
   color: inherit;
-  font: 600 13px Arial;
+  font: 600 13px "Bahnschrift", "DIN Alternate", "Segoe UI", sans-serif;
   min-height: 40px;
   padding: 0 11px;
   border-radius: 6px;
@@ -202,7 +200,7 @@ nav button {
   padding: 0 6px;
 }
 nav span {
-  font: 11px monospace;
+  font: 11px ui-monospace, "Cascadia Mono", Consolas, monospace;
   color: #89929f;
   margin-right: 6px;
 }
@@ -456,7 +454,7 @@ pre {
 }
 #bench output {
   display: block;
-  font: 11px/1.5 monospace;
+  font: 11px/1.5 ui-monospace, "Cascadia Mono", Consolas, monospace;
   color: #abb8c7;
   min-height: 34px;
 }
@@ -554,7 +552,7 @@ pre {
   }
 }
 #bench #lifecycle {
-  font: 11px monospace;
+  font: 11px ui-monospace, "Cascadia Mono", Consolas, monospace;
   min-height: 28px;
   margin: 2px 0 5px;
   color: #d7e0ea;

@@ -68,3 +68,20 @@ test("IK forward reconstruction and finite, limited unreachable poses", () => {
     [0, 0, 0.5, 1, 1],
   );
 });
+
+test("continuous full line carries time, counts one vehicle and respects holds", () => {
+  const c = new Cycle();
+  c.structural = c.repeat = true;
+  c.advance(192.25);
+  assert.equal(c.time, 0.25);
+  assert.equal(c.running, true);
+  c.advance(192);
+  assert.equal(
+    c.events.filter((e) => e.eventType === "VEHICLE_EXITED").length,
+    1,
+  );
+  c.inject();
+  c.advance(5);
+  assert.equal(c.phase, "held");
+  assert.equal(c.running, false);
+});

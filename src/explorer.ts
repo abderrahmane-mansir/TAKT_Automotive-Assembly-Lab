@@ -164,6 +164,7 @@ export function explorer(
     for (const part of parts.values()) part.node.visible = true;
     car.trim.visible = n >= 4;
     car.mechanical.visible = n >= 5;
+    parts.get("SHIFT")!.node.visible = n >= 5;
     car.glass.frontGlass.visible = car.glass.rearGlass.visible = n >= 6;
     for (const w of car.wheels) {
       w.suspension.visible = n >= 5;
@@ -388,6 +389,8 @@ export function explorer(
         ? wheelPhases[phases[w]]
         : (key === "HD" && hood) || (key === "TG" && hatch)
           ? "Open"
+          : key === "SHIFT" && history.selectedIndex < 5
+            ? "Awaiting transmission"
           : bare
             ? "Body in white"
             : "Installed";
@@ -403,7 +406,7 @@ export function explorer(
               ? "Torque conversion / cast alloy / marriage / engine"
               : key === "ICE"
                 ? "Drive torque / cast alloy / marriage / front axle"
-                : key === "IP" || key === "CON"
+                : key === "SHIFT" ? "Gear selection / leather and steel / powertrain / transmission" : key === "IP" || key === "CON"
                   ? "Driver controls / polymer / trim / steering column"
                   : /glass|windscreen|windshield/i.test(parts.get(key)!.name)
                     ? "Visibility / safety glass / glazing / seals"

@@ -2,11 +2,14 @@ import { project, surface } from "./surfaces";
 import * as T from "three";
 import { RoundedBoxGeometry } from "three/addons/geometries/RoundedBoxGeometry.js";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
-export const quality = ["low", "medium", "high"].indexOf(
-  new URLSearchParams(location.search).has("record")
-    ? "high"
-    : localStorage.getItem("quality") || "medium",
-);
+const query = new URLSearchParams(location.search);
+const levels = ["low", "medium", "high"];
+const selected = query.get("quality") || localStorage.getItem("quality");
+export const quality = query.has("record")
+  ? 2
+  : levels.indexOf(selected ?? "") >= 0
+    ? levels.indexOf(selected!)
+    : 1;
 export const sides = [-1, 1],
   gold = 0xf5b400,
   steel = 0x8b939e,
@@ -135,6 +138,11 @@ export function mesh(
   const m = place(p, new T.Mesh(g, finish(c)), x, y, z);
   m.castShadow = m.receiveShadow =
     !m.material.transparent && !(m.material instanceof T.MeshBasicMaterial);
+  if (quality === 1 && m.castShadow) {
+    // Skip shadow draws for small fittings and trim inside larger assemblies.
+    if (!g.boundingSphere) g.computeBoundingSphere();
+    m.castShadow = g.boundingSphere!.radius > 0.19;
+  }
   return m;
 }
 export function box(
@@ -168,7 +176,7 @@ export function cyl(
   r: number,
   h: number,
   axis = "y",
-  segments = quality ? 24 : 12,
+  segments = [12, 16, 24][quality],
   top = r,
 ) {
   const m = mesh(
@@ -193,7 +201,7 @@ export function tube(p: Part, c: Finish, r: number, pts: number[][], n = 14) {
       new T.CatmullRomCurve3(pts.map((a) => V(...a))),
       n,
       r,
-      quality ? 8 : 5,
+      [5, 6, 8][quality],
     ),
     c,
   );
@@ -294,7 +302,7 @@ export function label(
   ctx.fillStyle = bg;
   ctx.fillRect(0, 0, 512, 128);
   ctx.fillStyle = fg;
-  ctx.font = "bold 80px Arial";
+  ctx.font = "bold 76px Bahnschrift, 'DIN Alternate', system-ui, sans-serif";
   ctx.textBaseline = "middle";
   ctx.fillText(txt, 24, 69, 464);
   const map = new T.CanvasTexture(canvas);

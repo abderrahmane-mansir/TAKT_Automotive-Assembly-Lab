@@ -175,15 +175,26 @@ export function door(
     electric = group(local),
     shell = group(local),
     equipment = group(local),
+    exterior = group(local),
     pane = group(local),
     handle = group(local),
     latch = group(local);
-  const frame = (u: number, v: number) =>
-    side(
+  const frame = (u: number, v: number) => {
+    const point = side(
       mix(a + (front ? 0.024 : 0) * v, b - (front ? 0.78 : -0.018) * v, u),
       v,
       s,
     );
+    point[1] -= 0.029 * v;
+    point[2] += s * 0.01 * v;
+    return point;
+  };
+  // Seat the glass within the weatherstrip, clear of the sloping front post.
+  function glassPoint(u: number, height: number) {
+    const v = mix(0.047, 0.944, height);
+    const span = frame(1, v)[0] - frame(0, v)[0];
+    return frame(mix(0.026 / span, 1 - (front ? 0.058 : 0.026) / span, u), v);
+  }
   panel(shell, paint, 30, 26, (u, v) => flank(mix(a, b, u), v, s));
   // Fold the skin back to the inner panel around the full perimeter.
   for (const k of [0, 1]) {
@@ -231,7 +242,7 @@ export function door(
   for (const y of [0.371, 0.782])
     cyl(shell, alu, b - 0.029, y, s * 0.808, 0.022, 0.115);
   if (equipped) {
-    panel(pane, glazing, 18, 8, frame);
+    panel(pane, glazing, 18, 8, glassPoint);
     box(equipment, dark, x, 0.594, s * 0.766, dx - 0.028, 0.637, 0.063, 0.03);
     box(
       equipment,
@@ -271,7 +282,7 @@ export function door(
         0.026,
       ).rotation.z = k * 0.42;
       tube(
-        equipment,
+        shell,
         ink,
         0.012,
         curve((v) => frame(k > 0 ? 1 : 0, v)),
@@ -284,7 +295,7 @@ export function door(
     ]);
     cyl(regulator, steel, x, 0.537, s * 0.77, 0.069, 0.039, "z");
     tube(
-      equipment,
+      shell,
       ink,
       0.012,
       curve((u) => frame(u, 1)),
@@ -294,7 +305,7 @@ export function door(
     box(handle, ink, hx, grip[1], grip[2], 0.206, 0.039, 0.012, 0.006);
     for (const q of [0, 1]) {
       const t = (q === 0 && front) || (q === 1 && !front);
-      panel(equipment, ink, 3, 24, (u, v) => {
+      panel(exterior, ink, 3, 24, (u, v) => {
         const point = frame(
           q + (q === 0 ? 1 : -1) * u * (t ? 0.052 : 0.019),
           v,
@@ -304,7 +315,7 @@ export function door(
       });
     }
     tube(
-      equipment,
+      exterior,
       steel,
       0.006,
       curve((u) => {
@@ -350,7 +361,7 @@ export function door(
     );
     box(latch, alu, a, 0.741, s * 0.823, 0.021, 0.067, 0.051, 0.006);
     if (front) {
-      box(equipment, ink, 0.697, 1, s * 0.891, 0.098, 0.065, 0.196, 0.026);
+      box(exterior, ink, 0.697, 1, s * 0.891, 0.098, 0.065, 0.196, 0.026);
       const mirror = (u: number, v: number) => {
         const a = 2 * Math.PI * u,
           b = Math.PI * 0.5 * v;
@@ -360,21 +371,21 @@ export function door(
           s * (1.002 + 0.139 * Math.cos(a) * Math.cos(b)),
         ];
       };
-      panel(equipment, paint, 40, 12, mirror);
+      panel(exterior, paint, 40, 12, mirror);
       const glass = pbr("MachinedSteel", 0xd5d9df);
-      panel(equipment, glass, 40, 4, (u, v) => {
+      panel(exterior, glass, 40, 4, (u, v) => {
         const [x, y, z] = mirror(u, 0);
         return [mix(x, 0.616, v), mix(y, 1.05, v), mix(z, s * 1.002, v)];
       });
       tube(
-        equipment,
+        exterior,
         ink,
         0.009,
         curve((u) => mirror(u, 0), 40),
         40,
       );
       tube(
-        equipment,
+        exterior,
         strip,
         0.005,
         curve((v) => mirror(0.548 + 0.44 * v, 0.32), 24),
@@ -383,6 +394,9 @@ export function door(
     }
   }
   [inner, regulator, electric, shell, equipment, handle, latch].forEach(bake);
+  bake(exterior);
+  exterior.name = "Outer trim";
+  equipment.add(exterior);
   const glassMesh = pane.children[0] as T.Mesh | undefined;
   let previous = -1;
   const support = group(parent);
@@ -418,9 +432,13 @@ export function door(
     if (glassMesh && previous !== state.window) {
       const g = glassMesh.geometry,
         attr = g.attributes.position;
-      for (let u = 0; u <= 18; u++)
+      const columns = attr.count / 9 - 1;
+      for (let u = 0; u <= columns; u++)
         for (let v = 0; v <= 8; v++) {
-          const [x, y, z] = frame(u / 18, ((1 - state.window) * v) / 8);
+          const [x, y, z] = glassPoint(
+            u / columns,
+            ((1 - state.window) * v) / 8,
+          );
           attr.setXYZ(u * 9 + v, x, y, z);
         }
       attr.needsUpdate = true;
@@ -439,6 +457,8 @@ export function door(
     inner,
     shell,
     pane,
+    glassPoint,
+    exterior,
     support,
     socket,
     move,
@@ -523,13 +543,8 @@ export function frame(
       p = x < 0 ? flankPart : fender;
       panel(p, ink, 16, 3, (u, v) => [
         x - 0.384 + 0.768 * u,
-        0.337 + 0.42 * v,
+        0.695 + 0.062 * v,
         s * 0.659,
-      ]);
-      panel(p, ink, 12, 2, (u, v) => [
-        x - 0.38 + 0.76 * u,
-        0.181 + 0.156 * v,
-        s * 0.647,
       ]);
       const lip = (u: number, r: number) => {
         const a = u * Math.PI,
@@ -576,14 +591,15 @@ export function frame(
   });
   box(part("Firewall"), paint, 0.937, 0.565, 0, 0.059, 0.626, 1.336, 0.028);
   p = part("RearBodyStructure");
-  box(p, paint, -1.61, 0.34, 0, 0.993, 0.071, 1.28, 0.032);
+  box(p, paint, -1.823, 0.34, 0, 0.554, 0.071, 1.28, 0.032);
+  box(p, paint, -1.313, 0.418, 0, 0.498, 0.051, 0.804, 0.02);
   box(p, paint, -1.998, 0.438, 0, 0.078, 0.252, 1.49, 0.032);
   for (const s of sides) {
     box(
       part("FrontLongitudinalMembers"),
       paint,
       1.554,
-      0.68,
+      0.729,
       s * 0.592,
       1.002,
       0.115,
@@ -665,7 +681,7 @@ export function closures(
         panelRoot,
         steel,
         s > 0 ? 1.033 : -1.398,
-        s > 0 ? 0.91 : 1.381,
+        s > 0 ? 0.91 : 1.244,
         k * 0.491,
         0.149,
         0.04,
@@ -687,7 +703,16 @@ export function closures(
         );
     }
     if (s < 0) {
-      box(panelRoot, ink, -1.414, roof(-1.36), 0, 0.174, 0.032, 1.319, 0.013);
+      tube(
+        panelRoot,
+        ink,
+        0.013,
+        curve((v) => {
+          const w = 2 * v - 1;
+          return [-1.351, roof(top) - 0.069 + 0.071 * (1 - w ** 4), w * 0.653];
+        }, 24),
+        24,
+      );
     } else {
       box(panelRoot, steel, 2.056, 0.769, 0, 0.081, 0.073, 0.067);
       box(panelRoot, ink, 2.108, 0.721, 0, 0.068, 0.069, 0.112);
@@ -699,16 +724,32 @@ export function closures(
         const x = mix(edge, top, u),
           w = v * 2 - 1;
         return [
-          x + s * 0.062 * (1 - w * w) * Math.sin(u * Math.PI),
+          // Leave the edge bead inside the opening. Both end seals have
+          // thickness even when the glass is at its final bonded position.
+          x +
+            s *
+              (0.021 * (2 * u - 1) +
+                0.062 * (1 - w * w) * Math.sin(u * Math.PI)),
           (s > 0
             ? mix(belt(edge), roof(top) - 0.04, u)
             : mix(belt(x), roof(x) - 0.04, u)) +
             (0.052 + 0.019 * u) * (1 - w ** 4),
-          w * mix(width(x) - 0.045, rim(x), u ** 1.32),
+          w *
+            (mix(width(x) - 0.045, rim(x), u ** 1.32) -
+              (s > 0 ? 0.023 : 0.055)),
         ];
       };
       panel(glass, glazing, 24, 40, glassPoint);
-      if (s < 0) {
+      if (s > 0) {
+        // The mirror is bonded to the inside of the windshield.
+        tube(glass, ink, 0.011, [
+          [0.265, 1.461, 0],
+          [0.233, 1.363, 0],
+          [0.143, 1.32, 0],
+        ]);
+        box(glass, dark, 0.131, 1.32, 0, 0.043, 0.075, 0.244, 0.014);
+        box(glass, steel, 0.108, 1.32, 0, 0.005, 0.064, 0.227, 0.002);
+      } else {
         for (let j = 1; j < 14; j++)
           tube(
             glass,
@@ -718,7 +759,7 @@ export function closures(
             12,
           );
         tube(glass, ink, 0.011, [
-          [-1.82, 1.062, 0],
+          [-1.782, 1.115, 0],
           [-1.769, 1.131, -0.13],
           [-1.76, 1.137, -0.37],
         ]);
@@ -942,21 +983,22 @@ function underfloor(r: Registry, mechanical: Part) {
       for (const k of sides)
         cyl(guard, steel, i * 0.172, -0.026, k * 0.165, 0.009, 0.016, "y", 6);
     }
-    cyl(p, dark, s * 1.325, 0.315, 0, 0.039, 1.15, "z");
+    cyl(p, dark, 1.325, 0.315, s * 0.339, 0.024, 0.15, "z");
     tube(p, stainless, 0.032, [
       [-1.69, 0.177, s * 0.275],
       [-1.819, 0.164, s * 0.422],
-      [-2.031, 0.211, s * 0.463],
-      [-2.166, 0.275, s * 0.47],
+      [-2.035, 0.187, s * 0.449],
+      [-2.084, 0.211, s * 0.456],
     ]);
   }
+  cyl(p, dark, -1.325, 0.315, 0, 0.024, 0.828, "z");
   tube(
     p,
     stainless,
     0.033,
     [
-      [1.712, 0.376, 0],
-      [1.803, 0.193, 0],
+      [1.657, 0.219, 0],
+      [1.714, 0.177, 0],
       [1.502, 0.145, 0.092],
       [0.02, 0.139, 0.092],
       [-0.343, 0.142, 0.123],
@@ -1142,14 +1184,15 @@ function engine(p: Part, gear: Part) {
     for (let j = 0; j < 4; j++)
       cyl(p, steel, 1.063 + 0.067 * j, 0.735, k * 0.589, 0.011, 0.021, "y", 6);
   }
-  cyl(gear, alu, 1.552, 0.433, 0.346, 0.187, 0.316, "z");
+  // Leave the gasket allowance at the block end face (z = .292).
+  cyl(gear, alu, 1.55, 0.455, 0.419, 0.099, 0.25, "z");
   for (let j = 0; j < 5; j++)
-    cyl(gear, dark, 1.552, 0.433, 0.27 + 0.038 * j, 0.192, 0.014, "z");
+    cyl(gear, dark, 1.55, 0.455, 0.319 + 0.043 * j, 0.104, 0.014, "z");
   for (let i = 0; i < 10; i++) {
-    const joint = group(gear, 1.552, 0.433, 0.488);
+    const joint = group(gear, 1.55, 0.455, 0.54);
     joint.rotation.z = i * 0.62832;
-    cyl(joint, steel, 0, 0.145, 0.019, 0.012, 0.014, "z", 6);
-    box(joint, alu, 0, 0.12, 0.013, 0.013, 0.094, 0.009);
+    cyl(joint, steel, 0, 0.082, 0.019, 0.009, 0.014, "z", 6);
+    box(joint, alu, 0, 0.057, 0.013, 0.013, 0.066, 0.009);
   }
   bake(gear);
   box(p, ink, 1.214, 0.643, 0.444, 0.301, 0.239, 0.261, 0.017);
@@ -1181,10 +1224,17 @@ function engine(p: Part, gear: Part) {
   ]);
   for (const k of sides) cyl(p, steel, 1.37, 0.69, k * 0.564, 0.074, 0.076);
   bake(p);
+  // Fit both castings to the same subframe, between the chassis rails.
+  // Preserve the geared interface and the original registration points.
+  const bay = new T.Matrix4().makeScale(0.78, 1, 0.66).setPosition(0.293, 0, 0);
+  for (const assembly of [p, gear]) {
+    for (const child of assembly.children)
+      if (child instanceof T.Mesh) child.geometry.applyMatrix4(bay);
+  }
 }
 function cabin(r: Registry, parent: Part) {
   const dash = r.add(parent, "IP", "Instrument panel", V(0.09, 0.85, 1.32));
-  box(dash, dark, 0.776, 0.777, 0, 0.336, 0.211, 1.284, 0.071);
+  box(dash, dark, 0.75, 0.777, 0, 0.284, 0.211, 1.284, 0.071);
   box(dash, ink, 0.592, 0.791, 0, 0.066, 0.09, 1.282, 0.028);
   box(dash, steel, 0.548, 0.78, 0, 0.014, 0.02, 1.247);
   box(dash, ink, 0.626, 0.91, 0, 0.066, 0.196, 0.34, 0.018);
@@ -1209,9 +1259,28 @@ function cabin(r: Registry, parent: Part) {
     "Centre console",
     V(-0.12, 0.49, 0.38),
   );
-  box(consolePod, ink, 0.117, 0.391, 0, 0.927, 0.252, 0.212, 0.044);
-  cyl(consolePod, steel, 0.296, 0.565, 0, 0.023, 0.122);
-  cyl(consolePod, ink, 0.296, 0.638, 0, 0.041, 0.062);
+  box(consolePod, ink, 0.117, 0.4235, 0, 0.927, 0.187, 0.212, 0.044);
+  const lever = r.add(
+    parent,
+    "SHIFT",
+    "Manual gear selector",
+    V(0.27, 0.73, 0.18),
+  );
+  // The bezel is part of the console. Its boot, shaft and knob arrive as a
+  // separate selector module once the transmission is on its mounts.
+  box(consolePod, steel, 0.336, 0.517, 0, 0.142, 0.007, 0.148, 0.003);
+  box(consolePod, ink, 0.336, 0.521, 0, 0.131, 0.004, 0.137, 0.002);
+  const boot = pbr("SeatLeather", 0x22252a);
+  cyl(lever, boot, 0.336, 0.543, 0, 0.063, 0.04, "y", 16, 0.041);
+  cyl(lever, boot, 0.336, 0.577, 0, 0.046, 0.032, "y", 16, 0.021);
+  cyl(lever, steel, 0.336, 0.617, 0, 0.014, 0.06);
+  cyl(lever, ink, 0.336, 0.661, 0, 0.03, 0.043, "y", 24, 0.035);
+  cyl(lever, alu, 0.336, 0.684, 0, 0.032, 0.006);
+  cyl(lever, ink, 0.336, 0.688, 0, 0.027, 0.004);
+  for (const x of [0.323, 0.336, 0.349])
+    box(lever, alu, x, 0.6903, 0, 0.002, 0.001, 0.032);
+  box(lever, alu, 0.336, 0.6903, 0, 0.028, 0.001, 0.002);
+  bake(lever);
   for (let j = -1; j <= 1; j++) {
     box(
       dash,
@@ -1229,8 +1298,8 @@ function cabin(r: Registry, parent: Part) {
   }
 
   const grain = pbr("TexturedPlastic", 0x191c21);
-  box(dash, grain, 0.829, 0.914, 0, 0.319, 0.088, 1.277, 0.041);
-  box(dash, grain, 0.921, 0.552, 0, 0.054, 0.49, 1.274, 0.019);
+  box(dash, grain, 0.764, 0.914, 0, 0.275, 0.088, 1.277, 0.041);
+  box(dash, grain, 0.873, 0.566, 0, 0.054, 0.46, 1.274, 0.019);
   box(consolePod, grain, -0.081, 0.536, 0, 0.29, 0.073, 0.189, 0.029);
   for (const x of [0.13, 0.213])
     mesh(
@@ -1294,19 +1363,22 @@ function cabin(r: Registry, parent: Part) {
     );
   bake(dash);
   bake(consolePod);
+  const floor = group(parent);
+  floor.name = "Floor trim";
+  box(floor, ink, -0.027, 0.313, 0, 1.83, 0.032, 1.29, 0.01);
   const lining = group(parent);
   lining.name = "Headliner";
   panel(lining, pbr("SeatFabric", 0x353637), 20, 18, (u, v) => {
-    const x = mix(-1.348, 0.144, u),
+    const x = mix(-1.288, 0.117, u),
       w = 2 * v - 1;
-    return [x, roof(x) - 0.084 + 0.071 * (1 - w ** 4), w * rim(x)];
+    return [x, Math.min(1.382, roof(x) - 0.051) - 0.034 * w ** 4, w * 0.632];
   });
   for (const k of sides) {
     box(
       lining,
       grain,
-      0.098,
-      1.402,
+      0.038,
+      1.356,
       k * 0.351,
       0.137,
       0.033,
@@ -1314,7 +1386,7 @@ function cabin(r: Registry, parent: Part) {
       0.014,
     ).rotation.z = -0.13;
     box(
-      lining,
+      floor,
       pbr("SeatFabric", 0x232325),
       0.546,
       0.338,
@@ -1324,13 +1396,11 @@ function cabin(r: Registry, parent: Part) {
       0.468,
       0.006,
     );
-    box(lining, ink, -0.267, 0.34, k * 0.393, 0.304, 0.015, 0.458, 0.005);
+    box(floor, ink, -0.296, 0.34, k * 0.393, 0.223, 0.015, 0.458, 0.005);
   }
-  box(lining, grain, 0.096, 1.442, 0, 0.129, 0.047, 0.211, 0.017);
-  box(lining, strip, 0.089, 1.416, 0, 0.061, 0.005, 0.132, 0.002);
-  cyl(lining, ink, 0.138, 1.363, 0, 0.015, 0.15);
-  box(lining, grain, 0.133, 1.288, 0, 0.046, 0.077, 0.248, 0.016);
-  box(lining, steel, 0.108, 1.288, 0, 0.005, 0.064, 0.227, 0.002);
+  box(lining, grain, 0.038, 1.36, 0, 0.129, 0.047, 0.211, 0.017);
+  box(lining, strip, 0.038, 1.334, 0, 0.061, 0.005, 0.132, 0.002);
+  bake(floor);
   bake(lining);
   for (const i of [0, 1, 2, 3]) {
     const k = i % 2 ? 1 : -1,
@@ -1343,7 +1413,7 @@ function cabin(r: Registry, parent: Part) {
     );
     const p = group(seat, x, 0, k * 0.378);
     for (const j of sides) {
-      box(p, steel, 0, 0.339, j * 0.171, 0.481, 0.058, 0.036);
+      box(p, steel, 0, 0.349, j * 0.171, 0.481, 0.038, 0.036);
       cyl(p, alu, -0.227, 1.063, j * 0.066, 0.008, 0.113);
       box(p, ink, 0, 0.398, j * 0.158, 0.422, 0.087, 0.051, 0.012);
     }
@@ -1544,7 +1614,7 @@ function runningGear(r: Registry, parent: Part, i: number) {
   const stationary = group(suspension);
   cyl(stationary, dark, 0, 0, -s * 0.191, 0.094, 0.258, "z");
   cyl(stationary, steel, 0, 0.128, -s * 0.289, 0.043, 0.386);
-  box(stationary, dark, 0, -0.036, -s * 0.318, 0.099, 0.074, 0.419);
+  box(stationary, dark, 0, -0.036, -s * 0.259, 0.099, 0.074, 0.259);
   for (let j = 0; j < 6; j++)
     mesh(
       stationary,
@@ -1583,7 +1653,7 @@ function runningGear(r: Registry, parent: Part, i: number) {
   }
   cyl(disc, dark, 0, 0, s * 0.039, 0.035, 0.021, "z");
   cyl(disc, steel, 0, 0, s * 0.055, 0.021, 0.016, "z", 6);
-  for (let i = 0; i < 14; i++)
+  for (let i = 0; i < 14; i += quality === 2 ? 1 : 4)
     mesh(
       disc,
       new T.TorusGeometry(0.082 + i * 0.0066, 0.00041, 4, 56),
@@ -1712,12 +1782,11 @@ export function vehicle(scene: Part) {
     underfloor(registry, mechanical);
     cabin(registry, trim);
     fascia(trim, registry, paint);
-    box(trim, ink, -0.027, 0.313, 0, 1.83, 0.032, 1.564);
     for (const k of sides) {
       box(trim, dark, 0, 0.305, k * 0.733, 1.844, 0.111, 0.113, 0.019);
-      box(trim, ink, -1.416, 0.523, k * 0.533, 0.674, 0.378, 0.205, 0.066);
+      box(trim, ink, -1.416, 0.766, k * 0.533, 0.674, 0.154, 0.205, 0.066);
     }
-    box(trim, ink, -1.532, 0.389, 0, 1.101, 0.038, 1.246);
+    box(trim, ink, -1.532, 0.464, 0, 1.101, 0.038, 0.807);
   }
   const assists = sides.map((s) => {
     const mount = group(body, 1.16, 0.672, s * 0.661);

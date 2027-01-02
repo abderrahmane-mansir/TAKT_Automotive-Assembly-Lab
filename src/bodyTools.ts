@@ -1,4 +1,4 @@
-﻿import * as T from "three";
+import * as T from "three";
 import {
   box,
   group,
@@ -11,6 +11,7 @@ import {
   alu,
   sides,
   label,
+  mesh,
   tube,
   green,
   red,
@@ -24,7 +25,54 @@ export function terminal(p: Part, x: number, z: number, id: string) {
   const c = group(p, x, 0, z);
   box(c, steel, 0, 0.88, 0, 0.62, 1.57, 0.38, 0.034);
   box(c, ink, 0, 1.41, 0.201, 0.54, 0.383, 0.035);
-  label(c, id, 0, 1.45, 0.224, 0.47, 0.121, "#133746", "#83ffce");
+  const canvas = document.createElement("canvas");
+  canvas.width = 512;
+  canvas.height = 360;
+  const ctx = canvas.getContext("2d")!;
+  ctx.fillStyle = "#0b1822";
+  ctx.fillRect(0, 0, 512, 360);
+  ctx.fillStyle = "#133746";
+  ctx.fillRect(14, 14, 484, 72);
+  ctx.fillStyle = "#83ffce";
+  ctx.font = "bold 46px Bahnschrift, 'DIN Alternate', system-ui, sans-serif";
+  ctx.textBaseline = "middle";
+  ctx.fillText(id, 28, 52);
+  const meta: Record<string, [string, string, number[], string]> = {
+    TRIM: ["CABIN & GLAZING", "TORQ 48.2 Nm  SEQ OK", [0.88, 0.74, 0.92, 0.68, 0.95], "#45cd91"],
+    DIAG: ["END-OF-LINE QC", "OBD PASS   TOE +0.02", [0.94, 0.89, 0.96, 0.91, 0.85], "#59d2fe"],
+    W01: ["UNDERBODY CELL", "WELD 9.4 kA  32 PTS", [0.76, 0.84, 0.79, 0.91, 0.82], "#ffb800"],
+    W02: ["FRAMING CELL", "GEO LOCK   0.18 mm", [0.82, 0.93, 0.87, 0.78, 0.90], "#45cd91"],
+    W03: ["ROOF & RESPOT", "ARC 11.2 kA  28 PTS", [0.91, 0.85, 0.73, 0.94, 0.88], "#ffb800"],
+  };
+  const [sub, status, bars, accent] = meta[id] ?? [
+    "STATION HMI",
+    "CYCLE NOMINAL",
+    [0.72, 0.86, 0.64, 0.9, 0.77],
+    "#45cd91",
+  ];
+  ctx.fillStyle = "#9cc6d9";
+  ctx.font = "600 22px ui-monospace, Consolas, monospace";
+  ctx.fillText(sub, 220, 52);
+  ctx.fillStyle = accent;
+  ctx.font = "bold 24px ui-monospace, Consolas, monospace";
+  ctx.fillText(status, 24, 126);
+  bars.forEach((v, idx) => {
+    const by = 164 + idx * 34;
+    ctx.fillStyle = "#172b3a";
+    ctx.fillRect(24, by, 464, 20);
+    ctx.fillStyle = idx === bars.length - 1 ? accent : "#3898b8";
+    ctx.fillRect(24, by, Math.round(464 * v), 20);
+  });
+  const map = new T.CanvasTexture(canvas);
+  map.colorSpace = T.SRGBColorSpace;
+  mesh(
+    c,
+    new T.PlaneGeometry(0.47, 0.33),
+    new T.MeshBasicMaterial({ map, toneMapped: false }),
+    0,
+    1.41,
+    0.224,
+  );
   for (let i = 0; i < 4; i++) {
     box(c, dark, 0, 0.41 + i * 0.054, 0.194, 0.463, 0.02, 0.015);
     cyl(

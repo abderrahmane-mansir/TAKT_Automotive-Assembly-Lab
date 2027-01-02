@@ -1,3 +1,4 @@
+import { quality as renderQuality } from "./parts";
 import { operation } from "./production";
 import { intervals, stageAt } from "./structurePlan";
 import { windows } from "./flow";
@@ -151,11 +152,13 @@ export function interfaceFor(c: Cycle, d: Director, canvas: HTMLCanvasElement) {
     a.href = "data:text/csv;charset=utf-8," + encodeURIComponent(c.csv());
     a.click();
   };
-  quality.value = localStorage.getItem("quality") || "medium";
+  quality.selectedIndex = renderQuality;
   quality.title = "Reloads the scene and clears session data";
   quality.onchange = () => {
     localStorage.setItem("quality", quality.value);
-    location.reload();
+    const url = new URL(location.href);
+    url.searchParams.delete("quality");
+    location.replace(url.href);
   };
   window.addEventListener("keydown", (e) => {
     if (document.body.classList.contains("inspecting")) return;

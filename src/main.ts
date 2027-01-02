@@ -31,7 +31,7 @@ async function boot() {
   await stage(1, "Loading materials…");
   const { scene, renderer, camera, dispose, sun } = await studio();
   await Promise.all([
-    uniform(quality === 0),
+    uniform(quality < 2),
     surfaces(
       renderer,
       (n) => {
@@ -110,6 +110,16 @@ async function boot() {
   monitor.hidden = !params.has("perf");
   const record = params.has("record"),
     film = $("#film");
+  const repeat = $<HTMLInputElement>("#repeat");
+  cycle.repeat = repeat.checked = params.has("loop") && !record;
+  repeat.onchange = () => {
+    cycle.repeat = repeat.checked;
+  };
+  if (cycle.repeat) {
+    director.mode = "Tour";
+    cycle.time = 0;
+    cycle.running = true;
+  }
   let reel = -1;
   const present = $<HTMLInputElement>("#presentation");
   present.checked =
@@ -165,6 +175,7 @@ async function boot() {
     else director.mode = "Follow";
     $("#tools").hidden = true;
   }
+  $("#videoPlayer").onclick = () => location.assign("./video.html");
   $("#show").onclick = () => show(true);
   window.addEventListener(
     "keydown",
@@ -177,6 +188,7 @@ async function boot() {
       if (reel >= 0) {
         ev.stopImmediatePropagation();
         if (ev.key === "Escape") show(false);
+        if (ev.key.toLowerCase() === "f") $("#full").click();
       }
     },
     true,
@@ -186,12 +198,14 @@ async function boot() {
   function draw(now: number, fixed?: number) {
     if (document.hidden && !record) return;
     if (!record && fixed === undefined) raf = requestAnimationFrame(draw);
-    if (!cycle.running && reel < 0) start = frames = 0;
+    const playing = cycle.running || (reel >= 0 && reel < 45) || bench.moving;
+    if (!playing) start = frames = 0;
     const dt = last ? Math.max(0, Math.min(0.25, (now - last) / 1000)) : 0;
     last = now;
     if (
       !dirty &&
       !cycle.running &&
+      director.mode !== "Follow" &&
       !bench.moving &&
       (bench.active || !intel.moving) &&
       (reel < 0 || reel >= 45) &&
@@ -200,7 +214,8 @@ async function boot() {
       return;
     dirty = false;
     if (reel >= 0) {
-      reel = fixed ?? Math.min(45, reel + dt);
+      reel =
+        fixed ?? (cycle.repeat ? (reel + dt) % 45 : Math.min(45, reel + dt));
       film.classList.toggle("credits", reel >= 43);
       if (reel < 38 && bench.active) {
         bench.leave();
@@ -284,15 +299,22 @@ async function boot() {
       camera.near = near;
       camera.updateProjectionMatrix();
     }
-    if (reel < 0 && !cycle.running && !bench.moving && ratio < cap) {
-      ratio = cap;
+    // Bound fill cost immediately on high-DPI displays. Always restore full
+    // resolution for inspection, presentation and offline renders.
+    const adaptive = playing && !record && !present.checked;
+    const pixels = [1000000, 1650000, 3400000][quality];
+    const ceiling = adaptive
+      ? Math.min(cap, Math.sqrt(pixels / (innerWidth * innerHeight)))
+      : cap;
+    if (ratio > ceiling || (!adaptive && ratio !== cap)) {
+      ratio = ceiling;
       resize();
     }
     if (post) post.draw(scene);
     else renderer.render(scene, camera);
     if (!start) start = now;
     frames++;
-    if (now - start > 1600) {
+    if (now - start > 640 && frames >= 4) {
       const ms = (now - start) / Math.max(1, frames - 1),
         { render, memory } = renderer.info;
       if (!monitor.hidden)
@@ -304,15 +326,19 @@ async function boot() {
             "  DPR " +
             ratio.toFixed(2),
         ].join("\n");
-      if (
-        !record &&
-        !present.checked &&
-        quality !== 2 &&
-        (cycle.running || reel >= 0) &&
-        ((ms > 42 && ratio > 0.67) || (ms < 22 && ratio < cap))
-      ) {
-        ratio = Math.min(cap, Math.max(0.67, ratio + (ms > 42 ? -0.14 : 0.07)));
-        resize();
+      if (adaptive && (ms > 32 || ms < 19)) {
+        const floor = Math.min(ceiling, quality === 2 ? 0.88 : 0.6);
+        const next = Math.min(
+          ceiling,
+          Math.max(
+            floor,
+            ms > 32 ? ratio * Math.max(0.65, Math.sqrt(26 / ms)) : ratio + 0.06,
+          ),
+        );
+        if (Math.abs(next - ratio) > 0.01) {
+          ratio = next;
+          resize();
+        }
       }
       start = now;
       frames = 1;

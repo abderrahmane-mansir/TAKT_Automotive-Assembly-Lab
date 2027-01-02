@@ -48,7 +48,18 @@ export function weldCell(
         w.y + (i ? 0.004 : -0.006),
         w.z,
       );
-      box(flange, 0xb2bfcb, 0, 0, 0, 0.162, 0.01, 0.169);
+      // Keep the side roof flange inboard of the door seal.
+      const edge = w.b === "RoofPanel" && Math.abs(w.z) > 0.6;
+      box(
+        flange,
+        0xb2bfcb,
+        0,
+        0,
+        edge ? -Math.sign(w.z) * 0.05 : 0,
+        0.162,
+        0.01,
+        edge ? 0.115 : 0.169,
+      );
       bake(flange);
     }
   }
